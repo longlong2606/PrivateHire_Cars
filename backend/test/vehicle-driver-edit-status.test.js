@@ -207,4 +207,61 @@ test('Sprint Feature: Edit Vehicle/Driver Status Normalization & Reservation Pro
     assert.equal(resUnavail.statusCode, 400);
     assert.equal(resUnavail.body.code, 'DRIVER_CURRENTLY_HELD');
   });
+
+  await t.test('7. Guard: Reducing Vehicle capacity from 7 to 4 is BLOCKED (400 VEHICLE_CAPACITY_CONFLICT) if vehicle is assigned to active/upcoming booking with > 4 passengers or 7-seat tier', async () => {
+    // Create a 7-seat MPV vehicle
+    const mpv = await VehicleModel.create({
+      regNumber: 'LJ23 MPV TEST',
+      makeModel: 'Mercedes-Benz V-Class Luxury MPV',
+      colour: 'Silver',
+      capacity: 7,
+      status: 'ACTIVE',
+    });
+
+    // Create an upcoming booking with 5 passengers assigned to this 7-seat MPV
+    const futurePickup = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    await BookingModel.create({
+      bookingCode: 'BK-MPV-HELD-01',
+      accountId: staff.id,
+      pickupAddress: 'Mayfair, London',
+      dropoffAddress: 'Gatwick Airport',
+      pickupTime: futurePickup,
+      occupiedDurationMinutes: 120,
+      carType: 'Seven-Passenger Executive MPV',
+      vehicleCapacity: 7,
+      passengerCount: 5,
+      vehicleId: mpv.id,
+      status: 'CONFIRMED',
+      paymentStatus: 'PAID',
+    });
+
+    // Attempt to reduce capacity from 7 down to 4
+    const reqReduce = {
+      user: staff,
+      params: { id: mpv.id },
+      body: { capacity: 4 },
+    };
+    const resReduce = createMockRes();
+    await StaffController.updateVehicle(reqReduce, resReduce);
+
+    assert.equal(resReduce.statusCode, 400);
+    assert.equal(resReduce.body.success, false);
+    assert.equal(resReduce.body.code, 'VEHICLE_CAPACITY_CONFLICT');
+    assert.ok(resReduce.body.message.includes('BK-MPV-HELD-01'));
+    assert.ok(resReduce.body.message.includes('5 passengers') || resReduce.body.message.includes('7-passenger'));
+
+    // Verify DB vehicle capacity remains 7
+    const dbMpv = await VehicleModel.findById(mpv.id);
+    assert.equal(dbMpv.capacity, 7);
+
+    // Also test invalid capacity value (e.g. 5 or 9)
+    const reqInvalidCap = {
+      user: staff,
+      params: { id: mpv.id },
+      body: { capacity: 5 },
+    };
+    const resInvalidCap = createMockRes();
+    await StaffController.updateVehicle(reqInvalidCap, resInvalidCap);
+    assert.equal(resInvalidCap.statusCode, 400);
+  });
 });

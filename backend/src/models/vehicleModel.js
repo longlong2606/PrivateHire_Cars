@@ -223,6 +223,48 @@ class VehicleModel {
       }
     }
 
+    if (capacity !== undefined && capacity !== null) {
+      const newCap = parseInt(capacity, 10);
+      if (newCap !== 4 && newCap !== 7) {
+        const err = new Error('Vehicle capacity must be strictly 4 or 7.');
+        err.statusCode = 400;
+        err.code = 'INVALID_CAPACITY';
+        throw err;
+      }
+
+      // Check if vehicle is currently assigned to active or upcoming bookings that conflict with new capacity
+      const activeBookingsRes = await db.query(`
+        SELECT id, booking_code, status, pickup_time, occupied_duration_minutes, passenger_count, vehicle_capacity 
+        FROM bookings 
+        WHERE vehicle_id = $1
+          AND status IN ('CONFIRMED', 'ASSIGNED', 'ENROUTE', 'PENDING')
+      `, [id]);
+
+      const now = Date.now();
+      const conflictingBooking = activeBookingsRes.rows.find(b => {
+        const start = new Date(b.pickup_time).getTime();
+        const duration = (parseInt(b.occupied_duration_minutes, 10) || 60) * 60 * 1000;
+        const isUpcomingOrActive = (start + duration) >= now;
+        if (!isUpcomingOrActive) return false;
+
+        const pax = parseInt(b.passenger_count, 10) || 1;
+        const reqCap = parseInt(b.vehicle_capacity, 10) || pax;
+        return pax > newCap || reqCap > newCap;
+      });
+
+      if (conflictingBooking) {
+        const pax = parseInt(conflictingBooking.passenger_count, 10) || 1;
+        const reqCap = parseInt(conflictingBooking.vehicle_capacity, 10) || pax;
+        const reason = pax > newCap
+          ? `has ${pax} passengers, exceeding the new capacity of ${newCap} seats`
+          : `requires a ${reqCap}-passenger vehicle tier, exceeding the new capacity of ${newCap} seats`;
+        const err = new Error(`Cannot change vehicle capacity to ${newCap} seats: Vehicle is assigned to active or upcoming booking #${conflictingBooking.booking_code} which ${reason}.`);
+        err.statusCode = 400;
+        err.code = 'VEHICLE_CAPACITY_CONFLICT';
+        throw err;
+      }
+    }
+
     const sql = `
       UPDATE vehicles
       SET reg_number = COALESCE($1, reg_number),

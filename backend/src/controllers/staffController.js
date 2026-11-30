@@ -180,6 +180,14 @@ class StaffController {
         const db = require('../config/db');
         const vRes = await db.query('SELECT v.*, d.id as chauffeur_id FROM vehicles v LEFT JOIN drivers d ON v.driver_id = d.id WHERE v.id = $1', [req.body.vehicleId]);
         if (vRes.rows.length > 0) {
+          const vCap = parseInt(vRes.rows[0].capacity, 10) || 4;
+          if (vCap < pCount || vCap < capacity) {
+            return res.status(400).json({
+              success: false,
+              code: 'PASSENGERS_EXCEED_CAPACITY',
+              message: `Selected vehicle capacity (${vCap} seats) cannot accommodate ${pCount} passengers.`,
+            });
+          }
           assignedVehicleId = vRes.rows[0].id;
           requestedDriverId = vRes.rows[0].chauffeur_id;
         }
@@ -379,8 +387,20 @@ class StaffController {
           const vRes = await db.query('SELECT id FROM vehicles WHERE driver_id = $1 AND status = $2', [selectedDriverId, 'ACTIVE']);
           if (vRes.rows.length > 0) resolvedVehicle = vRes.rows[0].id;
         }
-        if (resolvedVehicle && (!booking.vehicle_id || booking.vehicle_id !== resolvedVehicle)) {
-          await db.query('UPDATE bookings SET vehicle_id = $1 WHERE id = $2', [resolvedVehicle, bookingId]);
+        if (resolvedVehicle) {
+          const vehRow = await VehicleModel.findById(resolvedVehicle);
+          const pax = parseInt(booking.passengers, 10) || 1;
+          const reqCap = parseInt(booking.vehicle_capacity, 10) || pax;
+          if (vehRow && (vehRow.capacity < pax || vehRow.capacity < reqCap)) {
+            return res.status(400).json({
+              success: false,
+              code: 'VEHICLE_CAPACITY_INSUFFICIENT',
+              message: `Vehicle ${vehRow.reg_number} (${vehRow.capacity} seats) cannot accommodate booking #${booking.booking_code} (${pax} passengers, requires ${reqCap}-seat tier).`,
+            });
+          }
+          if (!booking.vehicle_id || booking.vehicle_id !== resolvedVehicle) {
+            await db.query('UPDATE bookings SET vehicle_id = $1 WHERE id = $2', [resolvedVehicle, bookingId]);
+          }
         }
       } else {
         await BookingModel.updateStatus(bookingId, status);
@@ -853,7 +873,7 @@ class StaffController {
 
       res.json({ success: true, message: 'Vehicle updated successfully.', vehicle: updated });
     } catch (error) {
-      if (error.code === 'VEHICLE_CURRENTLY_HELD') {
+      if (error.code === 'VEHICLE_CURRENTLY_HELD' || error.code === 'VEHICLE_CAPACITY_CONFLICT' || error.code === 'INVALID_CAPACITY') {
         return res.status(400).json({ success: false, code: error.code, message: error.message });
       }
       res.status(error.statusCode || 500).json({ success: false, message: error.message });

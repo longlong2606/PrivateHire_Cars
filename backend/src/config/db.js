@@ -50,6 +50,15 @@ const executeSchema = async (targetPool) => {
     const sql = fs.readFileSync(schemaPath, 'utf8');
     await targetPool.query(sql);
   }
+  // Auto-heal any 7-seater MPV vehicles that were inadvertently reduced to 4 seats
+  try {
+    await targetPool.query(`
+      UPDATE vehicles 
+      SET capacity = 7 
+      WHERE (make_model ILIKE '%MPV%' OR make_model ILIKE '%Caravelle%' OR make_model ILIKE '%V-Class%')
+        AND capacity < 7;
+    `);
+  } catch (_) {}
 };
 
 // Khởi tạo kết nối
