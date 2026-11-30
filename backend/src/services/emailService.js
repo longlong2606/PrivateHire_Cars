@@ -490,6 +490,57 @@ const sendSpecialOfferEmail = async ({ toEmail, name, promoCode, discountAmount 
   });
 };
 
+/**
+ * Generic email dispatcher (Customer enquiries, direct staff notices, etc.)
+ */
+const sendEmail = async ({ toEmail, subject, textContent, htmlContent, text, html, label = 'Customer Enquiry Reply Email' }) => {
+  return await dispatchRealEmail({
+    toEmail,
+    subject,
+    textContent: textContent || text || '',
+    htmlContent: htmlContent || html || '',
+    label,
+  });
+};
+
+/**
+ * Send real email to customer replying to their enquiry
+ */
+const sendEnquiryReplyEmail = async ({ toEmail, customerName, enquiryCode, subject, originalMessage, replyContent, staffName }) => {
+  const emailSubject = `[PrivateHire Cars] Response to enquiry ${enquiryCode}: ${subject || 'Customer Support'}`;
+  const textContent = `Hello ${customerName || 'Valued Customer'},\n\nOur operations team has reviewed your enquiry (${enquiryCode}):\n\n"${originalMessage || ''}"\n\nStaff Response:\n${replyContent}\n\nReplied by: ${staffName || 'Customer Operations Desk'} at ${new Date().toLocaleString('en-GB')}\n\nPrivateHire Cars London`;
+  const emailHtml = `
+    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #25352E; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+      <div style="background-color: #164B3B; color: #fff; padding: 20px; text-align: center;">
+        <h2 style="margin: 0; letter-spacing: 0.5px;">PrivateHire Cars — Customer Support Response</h2>
+      </div>
+      <div style="padding: 24px;">
+        <p>Dear <strong>${customerName || 'Valued Customer'}</strong>,</p>
+        <p>Thank you for contacting PrivateHire Cars Customer Service. Our operations team has reviewed your enquiry (Reference: <strong>${enquiryCode}</strong>):</p>
+        <div style="background: #F4F1EA; border-left: 4px solid #164B3B; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
+          <p style="margin: 0; font-style: italic; color: #5E7168;">"${originalMessage || ''}"</p>
+        </div>
+        <h3 style="color: #164B3B; margin-top: 20px;">Staff Response:</h3>
+        <div style="background: #E8F5E9; border-left: 4px solid #2E7D32; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
+          <p style="margin: 0; font-weight: 500;">${replyContent.replace(/\n/g, '<br>')}</p>
+        </div>
+        <p style="font-size: 12px; color: #84988F; margin-top: 24px;">Replied by: <strong>${staffName || 'Customer Operations Desk'}</strong> at ${new Date().toLocaleString('en-GB')}</p>
+      </div>
+      <div style="background-color: #f8fafc; padding: 14px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0;">
+        PrivateHire Cars London &bull; Licensed Minicab Dispatch Service
+      </div>
+    </div>
+  `;
+
+  return await dispatchRealEmail({
+    toEmail,
+    subject: emailSubject,
+    textContent,
+    htmlContent: emailHtml,
+    label: 'Customer Enquiry Response Email',
+  });
+};
+
 const getEmailHistory = () => {
   return [...emailLog];
 };
@@ -498,6 +549,8 @@ module.exports = {
   sendConfirmationEmail,
   sendBookingConfirmationEmail,
   sendSpecialOfferEmail,
+  sendEnquiryReplyEmail,
+  sendEmail,
   getEmailHistory,
 };
 

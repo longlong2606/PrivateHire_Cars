@@ -8,7 +8,7 @@ const NotificationModel = require('../models/notificationModel');
 const SpecialOfferModel = require('../models/specialOfferModel');
 const ServiceModel = require('../models/serviceModel');
 const db = require('../config/db');
-const { sendSpecialOfferEmail, sendBookingConfirmationEmail } = require('../services/emailService');
+const { sendSpecialOfferEmail, sendBookingConfirmationEmail, sendEnquiryReplyEmail, sendEmail } = require('../services/emailService');
 
 class StaffController {
   /**
@@ -641,45 +641,55 @@ class StaffController {
       }
 
       const staffId = staff ? staff.id : (req.body.staffId || 1);
+      let staffName = staff?.name;
+      if (!staffName && staffId) {
+        try {
+          const staffAcc = await AccountModel.findById(staffId);
+          if (staffAcc && staffAcc.name) staffName = staffAcc.name;
+        } catch (_) {}
+      }
+      staffName = staffName || 'Operations Staff';
+
       const enquiry = await EnquiryModel.reply(enquiryId, staffId, replyContent);
       if (!enquiry) return res.status(404).json({ success: false, message: 'Enquiry not found' });
 
-      // Gửi email trả lời qua cơ chế email localhost đang có
-      const { sendEmail } = require('../services/emailService');
-      const emailSubject = `[PrivateHire Cars] Response to enquiry ENQ-${String(enquiry.id).padStart(5, '0')}: ${enquiry.subject || 'Customer Support'}`;
-      const emailHtml = `
-        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #25352E; max-width: 600px;">
-          <h2 style="color: #164B3B;">PrivateHire Cars — Customer Support Response</h2>
-          <p>Dear <strong>${enquiry.name || 'Valued Customer'}</strong>,</p>
-          <p>Thank you for contacting PrivateHire Cars Customer Service. Our operations team has reviewed your enquiry (Reference: <strong>ENQ-${String(enquiry.id).padStart(5, '0')}</strong>):</p>
-          <div style="background: #F4F1EA; border-left: 4px solid #164B3B; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
-            <p style="margin: 0; font-style: italic; color: #5E7168;">"${enquiry.message}"</p>
-          </div>
-          <h3 style="color: #164B3B; margin-top: 20px;">Staff Response:</h3>
-          <div style="background: #E8F5E9; border-left: 4px solid #2E7D32; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
-            <p style="margin: 0; font-weight: 500;">${replyContent.replace(/\n/g, '<br>')}</p>
-          </div>
-          <p style="font-size: 12px; color: #84988F; margin-top: 24px;">Replied by: ${staff?.name || 'Customer Operations Desk'} at ${new Date().toLocaleString()}</p>
-        </div>
-      `;
+      const finalStaffName = enquiry.staff_name || staffName;
+      const enquiryCode = enquiry.reference_code || `ENQ-${String(enquiry.id).padStart(5, '0')}`;
 
-      sendEmail({
-        toEmail: enquiry.email,
-        subject: emailSubject,
-        htmlContent: emailHtml,
-      }).catch(err => console.error('Error sending enquiry reply email:', err));
+      // Gửi email trả lời khách hàng
+      if (typeof sendEnquiryReplyEmail === 'function') {
+        sendEnquiryReplyEmail({
+          toEmail: enquiry.email,
+          customerName: enquiry.name,
+          enquiryCode,
+          subject: enquiry.subject,
+          originalMessage: enquiry.message,
+          replyContent,
+          staffName: finalStaffName,
+        }).catch(err => console.error('Error sending enquiry reply email:', err));
+      } else if (typeof sendEmail === 'function') {
+        const emailSubject = `[PrivateHire Cars] Response to enquiry ${enquiryCode}: ${enquiry.subject || 'Customer Support'}`;
+        sendEmail({
+          toEmail: enquiry.email,
+          subject: emailSubject,
+          textContent: `Hello ${enquiry.name || 'Valued Customer'},\n\nStaff Response:\n${replyContent}\n\nReplied by: ${finalStaffName}\nPrivateHire Cars London`,
+          htmlContent: `<p>Dear ${enquiry.name || 'Valued Customer'},</p><p>Staff response: ${replyContent}</p><p>Replied by: ${finalStaffName}</p>`,
+        }).catch(err => console.error('Error sending enquiry reply email:', err));
+      }
 
       res.json({
         success: true,
         message: `Reply recorded and dispatched to ${enquiry.email}.`,
         enquiry: {
           ...enquiry,
-          reference_code: `ENQ-${String(enquiry.id).padStart(5, '0')}`,
+          reference_code: enquiryCode,
           customer_name: enquiry.name,
           reply_email: enquiry.email,
+          staff_name: finalStaffName,
         },
       });
     } catch (error) {
+      console.error('Error replying to enquiry:', error);
       res.status(500).json({ success: false, message: error.message });
     }
   }

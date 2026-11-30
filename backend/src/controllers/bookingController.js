@@ -299,7 +299,7 @@ const createBooking = async (req, res) => {
     const assignedDriverId = isDirectConfirmed ? requestedDriverId : null;
     const finalBookingStatus = isDirectConfirmed ? 'CONFIRMED' : 'PENDING';
     const resolvedPaymentMethod = paymentMethod || 'MOCK_CARD';
-    const resolvedPaymentStatus = isDirectConfirmed 
+    const resolvedPaymentStatus = isDirectConfirmed
       ? (paymentStatus || (resolvedPaymentMethod === 'CASH' ? 'UNPAID' : 'PAID'))
       : 'UNPAID';
 
@@ -393,7 +393,7 @@ const createBooking = async (req, res) => {
     // Only if status is CONFIRMED: mark promo used, send email, create notification
     if (finalBookingStatus === 'CONFIRMED') {
       if (validPromoCode) {
-        await SpecialOfferModel.markUsed(validPromoCode).catch(() => {});
+        await SpecialOfferModel.markUsed(validPromoCode).catch(() => { });
       }
 
       await NotificationModel.create({
@@ -419,7 +419,7 @@ const createBooking = async (req, res) => {
       }).catch(err => console.warn('⚠️ [Booking Confirmation Email Error]:', err.message));
 
       const draftToken = req.body?.draftToken || req.headers?.['x-draft-token'] || `usr-${customer.id}`;
-      await BookingDraftModel.deleteDraft({ accountId: customer.id, draftToken }).catch(() => {});
+      await BookingDraftModel.deleteDraft({ accountId: customer.id, draftToken }).catch(() => { });
     }
 
     res.status(201).json({
@@ -466,7 +466,7 @@ const createBooking = async (req, res) => {
 
     // Form State Persistence: Clear draft state upon confirmed booking
     const draftToken = req.body?.draftToken || req.headers?.['x-draft-token'] || `usr-${customer.id}`;
-    await BookingDraftModel.deleteDraft({ accountId: customer.id, draftToken }).catch(() => {});
+    await BookingDraftModel.deleteDraft({ accountId: customer.id, draftToken }).catch(() => { });
   } catch (error) {
     console.error('Error creating booking:', error);
     res.status(500).json({
@@ -743,14 +743,14 @@ const simulatePayment = async (req, res) => {
 
     return res.json({
       success: true,
-      message: isCash 
-        ? 'Cash payment chosen. Booking is Confirmed and reserved. Please pay driver upon journey completion.' 
+      message: isCash
+        ? 'Cash payment chosen. Booking is Confirmed and reserved. Please pay driver upon journey completion.'
         : 'Payment successfully simulated and accepted! Booking Confirmed.',
       booking: updated,
       receiptNumber,
     });
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query('ROLLBACK').catch(() => { });
     console.error('Error in simulatePayment:', error);
     return res.status(500).json({ success: false, message: 'Server error simulating payment', error: error.message });
   } finally {
@@ -1210,14 +1210,35 @@ const cancelBooking = async (req, res) => {
     // If customer paid, create a pending refund request for net paid amount (Point 5: tạo đúng refund request)
     let refundCreated = false;
     if (booking.payment_status === 'PAID') {
-      const netAmount = parseFloat(booking.paid_amount || booking.final_fare || booking.fare_amount);
-      await RefundModel.create({
-        bookingId: booking.id,
-        accountId: booking.account_id,
-        amount: netAmount,
-        reason: `Cancellation refund: ${reason}`,
-      });
-      refundCreated = true;
+      const activeFare = parseFloat(booking.final_fare || booking.fare_amount || 0);
+      const paidBaseline = parseFloat(booking.paid_amount || (booking.final_fare || booking.fare_amount || 0));
+
+      // Clean up any unhandled PENDING refund requests (e.g. from prior amendments)
+      // to avoid duplicate refund rows when the whole booking is cancelled
+      await db.query(
+        "DELETE FROM refund_requests WHERE booking_id = $1 AND status = 'PENDING'",
+        [booking.id]
+      );
+
+      // Check if any refunds were ALREADY PROCESSED by staff previously
+      const processedRefundsRes = await db.query(
+        "SELECT COALESCE(SUM(amount), 0) AS total_processed FROM refund_requests WHERE booking_id = $1 AND status = 'PROCESSED'",
+        [booking.id]
+      );
+      const totalAlreadyProcessed = parseFloat(processedRefundsRes.rows[0].total_processed || 0);
+
+      // Remaining refundable balance from customer payment
+      const netAmount = Math.max(0, Math.round((paidBaseline - totalAlreadyProcessed) * 100) / 100);
+
+      if (netAmount > 0) {
+        await RefundModel.create({
+          bookingId: booking.id,
+          accountId: booking.account_id,
+          amount: netAmount,
+          reason: `Cancellation refund: ${reason}`,
+        });
+        refundCreated = true;
+      }
     }
 
     res.json({
@@ -1258,12 +1279,12 @@ const getPrintableReceipt = async (req, res) => {
         [booking.id]
       );
       refundHistory = refundRes.rows || [];
-    } catch (_) {}
+    } catch (_) { }
 
     // Check payment / receipt eligibility:
     // User requirement: "Sau Cancelled/Refunded, owner vẫn xem được lịch sử thanh toán và hoàn tiền sau reload. Không chặn toàn bộ lịch sử vì payment status không còn Paid."
-    const isPaidOrRefunded = ['PAID', 'REFUNDED', 'COMPLETED'].includes((booking.payment_status || '').toUpperCase()) 
-      || parseFloat(booking.paid_amount || 0) > 0 
+    const isPaidOrRefunded = ['PAID', 'REFUNDED', 'COMPLETED'].includes((booking.payment_status || '').toUpperCase())
+      || parseFloat(booking.paid_amount || 0) > 0
       || refundHistory.length > 0;
 
     if (!isPaidOrRefunded) {
@@ -1505,7 +1526,7 @@ const saveBookingDraft = async (req, res) => {
             resolvedFare = quote.fixedFare;
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const draft = await BookingDraftModel.saveDraft({
@@ -1628,7 +1649,7 @@ const checkVehicleAvailability = async (req, res) => {
       try {
         const quote = await ServiceModel.calculateFareAndDuration(service, capacity);
         if (quote) durationMinutes = quote.occupiedDurationMinutes;
-      } catch (_) {}
+      } catch (_) { }
     }
 
     let pickupDate = new Date();

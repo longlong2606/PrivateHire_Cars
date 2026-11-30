@@ -384,4 +384,36 @@ test('Sprint Feature: Phone Booking Desk Step 2 & Staff Account/Role Management'
     assert.equal(ownerRes.body.valid, true);
     assert.equal(ownerRes.body.discountAmount, 20.00);
   });
+
+  await t.test('10. Staff replies to customer enquiry: sends email, returns staff_name, and records response', async () => {
+    const EnquiryModel = require('../src/models/enquiryModel');
+    const createdEnq = await EnquiryModel.create({
+      name: 'Enquiry Test Customer',
+      email: 'enquiry.test@example.com',
+      subject: 'Vehicle child seat request',
+      message: 'Can I request a baby seat for my upcoming airport transfer?',
+    });
+    assert.ok(createdEnq.id);
+
+    const replyReq = {
+      params: { id: createdEnq.id },
+      body: {
+        replyText: 'Yes, child seats are available on request at no extra charge.',
+      },
+      user: {
+        id: testCustomer.id,
+        name: 'Agent David Smith',
+        role: 'STAFF',
+      },
+    };
+    const replyRes = createMockRes();
+    await StaffController.replyEnquiry(replyReq, replyRes);
+
+    assert.equal(replyRes.statusCode, 200);
+    assert.equal(replyRes.body.success, true);
+    assert.equal(replyRes.body.enquiry.status, 'RESOLVED');
+    assert.equal(replyRes.body.enquiry.staff_name, testCustomer.name);
+    assert.equal(replyRes.body.enquiry.staff_reply, 'Yes, child seats are available on request at no extra charge.');
+    assert.ok(replyRes.body.enquiry.reference_code.startsWith('ENQ-'));
+  });
 });

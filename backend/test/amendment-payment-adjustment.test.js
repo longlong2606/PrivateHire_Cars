@@ -368,4 +368,64 @@ test('Sprint Feature: Booking Amendments, Vehicle Selection & Authoritative Paym
     assert.equal(quoteRes.body.newFinalFare, 238.00);
     assert.equal(quoteRes.body.actionRequired, 'PAYMENT');
   });
+
+  await t.test('8. Cancelling an amended-down booking calculates refund from remaining active fare, preventing over-refunding', async () => {
+    // Create an £80.00 booking (paid) scheduled 48h in future
+    const pickupFuture = new Date(Date.now() + 48 * 3600 * 1000);
+    const booking = await BookingModel.create({
+      bookingCode: 'BK-AMEND-CANCEL-' + Math.floor(100000 + Math.random() * 900000),
+      accountId: customer.id,
+      pickupAddress: 'Mayfair, London',
+      dropoffAddress: 'Oxford Street, London',
+      pickupTime: pickupFuture,
+      serviceName: 'Long-distance journey',
+      vehicleCapacity: 4,
+      baseFare: 80.00,
+      discountAmount: 0.00,
+      finalFare: 80.00,
+      fareAmount: 80.00,
+      paymentStatus: 'PAID',
+      status: 'CONFIRMED',
+      vehicleId: vehSaloon.id,
+      requestedDriverId: vehSaloon.driver_id,
+      bookingChannel: 'PHONE',
+      passengerCount: 2,
+    });
+    await db.query('UPDATE bookings SET paid_amount = 80.00 WHERE id = $1', [booking.id]);
+
+    // Amend down to Local journey (£20.00)
+    const amendReq = {
+      user: customer,
+      params: { id: booking.id },
+      body: {
+        service: 'Local journey',
+        vehicleCapacity: 4,
+      },
+    };
+    const amendRes = createMockRes();
+    await bookingController.amendBooking(amendReq, amendRes);
+    assert.equal(amendRes.statusCode, 200);
+
+    // Verify amendment reduction refund of £60 was queued
+    const refundsAfterAmend = await db.query('SELECT * FROM refund_requests WHERE booking_id = $1', [booking.id]);
+    assert.equal(refundsAfterAmend.rows.length, 1);
+    assert.equal(parseFloat(refundsAfterAmend.rows[0].amount), 60.00);
+
+    // Now cancel the booking at active fare £20.00
+    const cancelReq = {
+      user: customer,
+      params: { id: booking.id },
+      body: { reason: 'Customer requested cancellation' },
+    };
+    const cancelRes = createMockRes();
+    await bookingController.cancelBooking(cancelReq, cancelRes);
+    assert.equal(cancelRes.statusCode, 200);
+    assert.equal(cancelRes.body.refundCreated, true);
+
+    // Verify that the old pending amendment refund is removed and replaced by a single cancellation refund for full paid £80.00
+    const refundsAfterCancel = await db.query('SELECT * FROM refund_requests WHERE booking_id = $1 ORDER BY id ASC', [booking.id]);
+    assert.equal(refundsAfterCancel.rows.length, 1, 'Old pending amendment refund is removed to prevent double refund');
+    assert.equal(parseFloat(refundsAfterCancel.rows[0].amount), 80.00, 'Single cancellation refund covers full paid amount of £80.00');
+    assert.match(refundsAfterCancel.rows[0].reason, /Cancellation refund/);
+  });
 });
