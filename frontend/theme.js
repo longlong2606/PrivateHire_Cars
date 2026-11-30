@@ -495,7 +495,18 @@
   // Formats in local time (or requested options.timeZone), replacing SA/CH with AM/PM
   window.formatBookingDateTime = function (dateVal, options) {
     if (!dateVal) return '—';
-    var d = new Date(dateVal);
+    var d;
+    if (dateVal instanceof Date) {
+      d = dateVal;
+    } else if (typeof dateVal === 'string') {
+      var s = dateVal.trim();
+      if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s) && !s.endsWith('Z') && !/[+-]\d{2}(:?\d{2})?$/.test(s)) {
+        s = s.replace(' ', 'T') + 'Z';
+      }
+      d = new Date(s);
+    } else {
+      d = new Date(dateVal);
+    }
     if (isNaN(d.getTime())) return String(dateVal);
 
     options = options || {};

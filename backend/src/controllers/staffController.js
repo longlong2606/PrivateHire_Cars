@@ -656,6 +656,7 @@ class StaffController {
 
       const finalStaffName = enquiry.staff_name || staffName;
       const enquiryCode = enquiry.reference_code || `ENQ-${String(enquiry.id).padStart(5, '0')}`;
+      const replyTimestamp = new Date();
 
       // Gửi email trả lời khách hàng
       if (typeof sendEnquiryReplyEmail === 'function') {
@@ -667,12 +668,12 @@ class StaffController {
           originalMessage: enquiry.message,
           replyContent,
           staffName: finalStaffName,
-          repliedAt: enquiry.replied_at || new Date(),
+          repliedAt: replyTimestamp,
           createdAt: enquiry.created_at,
         }).catch(err => console.error('Error sending enquiry reply email:', err));
       } else if (typeof sendEmail === 'function') {
         const emailSubject = `[PrivateHire Cars] Response to enquiry ${enquiryCode}: ${enquiry.subject || 'Customer Support'}`;
-        const replyTime = typeof formatEmailDateTime === 'function' ? formatEmailDateTime(enquiry.replied_at || new Date()) : new Date().toLocaleString('en-GB');
+        const replyTime = typeof formatEmailDateTime === 'function' ? formatEmailDateTime(replyTimestamp) : new Date().toLocaleString('en-GB');
         sendEmail({
           toEmail: enquiry.email,
           subject: emailSubject,

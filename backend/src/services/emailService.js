@@ -4,7 +4,18 @@ const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
 
 function formatEmailDateTime(dateVal, timeZone = APP_TIMEZONE) {
   if (!dateVal) return '—';
-  const d = new Date(dateVal);
+  let d;
+  if (dateVal instanceof Date) {
+    d = dateVal;
+  } else if (typeof dateVal === 'string') {
+    let s = dateVal.trim();
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s) && !s.endsWith('Z') && !/[+-]\d{2}(:?\d{2})?$/.test(s)) {
+      s = s.replace(' ', 'T') + 'Z';
+    }
+    d = new Date(s);
+  } else {
+    d = new Date(dateVal);
+  }
   if (isNaN(d.getTime())) return String(dateVal);
   try {
     return d.toLocaleString('en-GB', {
@@ -18,7 +29,8 @@ function formatEmailDateTime(dateVal, timeZone = APP_TIMEZONE) {
       hour12: false,
     });
   } catch (_) {
-    return d.toLocaleString('en-GB');
+    const shifted = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+    return shifted.toLocaleString('en-GB');
   }
 }
 
