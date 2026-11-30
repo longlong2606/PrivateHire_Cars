@@ -8,7 +8,7 @@ const NotificationModel = require('../models/notificationModel');
 const SpecialOfferModel = require('../models/specialOfferModel');
 const ServiceModel = require('../models/serviceModel');
 const db = require('../config/db');
-const { sendSpecialOfferEmail, sendBookingConfirmationEmail, sendEnquiryReplyEmail, sendEmail } = require('../services/emailService');
+const { sendSpecialOfferEmail, sendBookingConfirmationEmail, sendEnquiryReplyEmail, sendEmail, formatEmailDateTime } = require('../services/emailService');
 
 class StaffController {
   /**
@@ -254,6 +254,7 @@ class StaffController {
             pickupAddress: booking.pickup_address,
             dropoffAddress: booking.dropoff_address,
             pickupTime: booking.pickup_time,
+            bookingTime: booking.created_at || new Date(),
             serviceName: booking.service_name || 'Staff Assisted Journey',
             vehicleCapacity: booking.vehicle_capacity || capacity,
             fareAmount: booking.final_fare || booking.fare_amount,
@@ -666,14 +667,17 @@ class StaffController {
           originalMessage: enquiry.message,
           replyContent,
           staffName: finalStaffName,
+          repliedAt: enquiry.replied_at || new Date(),
+          createdAt: enquiry.created_at,
         }).catch(err => console.error('Error sending enquiry reply email:', err));
       } else if (typeof sendEmail === 'function') {
         const emailSubject = `[PrivateHire Cars] Response to enquiry ${enquiryCode}: ${enquiry.subject || 'Customer Support'}`;
+        const replyTime = typeof formatEmailDateTime === 'function' ? formatEmailDateTime(enquiry.replied_at || new Date()) : new Date().toLocaleString('en-GB');
         sendEmail({
           toEmail: enquiry.email,
           subject: emailSubject,
-          textContent: `Hello ${enquiry.name || 'Valued Customer'},\n\nStaff Response:\n${replyContent}\n\nReplied by: ${finalStaffName}\nPrivateHire Cars London`,
-          htmlContent: `<p>Dear ${enquiry.name || 'Valued Customer'},</p><p>Staff response: ${replyContent}</p><p>Replied by: ${finalStaffName}</p>`,
+          textContent: `Hello ${enquiry.name || 'Valued Customer'},\n\nStaff Response:\n${replyContent}\n\nReplied by: ${finalStaffName} at ${replyTime}\nPrivateHire Cars London`,
+          htmlContent: `<p>Dear ${enquiry.name || 'Valued Customer'},</p><p>Staff response: ${replyContent}</p><p>Replied by: ${finalStaffName} at ${replyTime}</p>`,
         }).catch(err => console.error('Error sending enquiry reply email:', err));
       }
 

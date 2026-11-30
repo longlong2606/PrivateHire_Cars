@@ -1,6 +1,8 @@
+require('dotenv').config();
+process.env.TZ = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
+
 const express = require('express');
 const cors = require('cors');
-require('dotenv').config();
 
 const { initConnection } = require('./config/db');
 const healthRoutes = require('./routes/healthRoutes');

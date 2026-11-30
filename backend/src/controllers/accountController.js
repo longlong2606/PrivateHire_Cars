@@ -121,6 +121,7 @@ const register = async (req, res) => {
         name: newAccount.name,
         accountCode: newAccount.account_code,
         mockCardRef: newAccount.mock_card_ref,
+        registeredAt: newAccount.created_at || new Date(),
       });
     } catch (eErr) {
       console.warn('Could not send confirmation email:', eErr.message);

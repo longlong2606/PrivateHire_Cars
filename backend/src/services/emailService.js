@@ -1,5 +1,27 @@
 const nodemailer = require('nodemailer');
 
+const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
+
+function formatEmailDateTime(dateVal, timeZone = APP_TIMEZONE) {
+  if (!dateVal) return '—';
+  const d = new Date(dateVal);
+  if (isNaN(d.getTime())) return String(dateVal);
+  try {
+    return d.toLocaleString('en-GB', {
+      timeZone,
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+  } catch (_) {
+    return d.toLocaleString('en-GB');
+  }
+}
+
 // In-memory store for sent emails for testing and demo inspection
 const emailLog = [];
 
@@ -51,9 +73,10 @@ function createSmtpTransporter() {
  * Send account registration confirmation email under AC5
  * AC5: After successful registration, a confirmation email is sent to the registered email address.
  */
-const sendConfirmationEmail = async ({ toEmail, name, accountCode, mockCardRef }) => {
+const sendConfirmationEmail = async ({ toEmail, name, accountCode, mockCardRef, registeredAt }) => {
+  const regTime = formatEmailDateTime(registeredAt || new Date());
   const subject = `[Registration Confirmation] Welcome ${name} to PrivateHire Cars!`;
-  const textContent = `Hello ${name},\n\nYour account has been successfully registered with PrivateHire Cars.\n\nAccount Details:\n- Account Code: ${accountCode}\n- Email: ${toEmail}\n- Linked Mock Card: ${mockCardRef}\n\nThank you for choosing PrivateHire Cars!`;
+  const textContent = `Hello ${name},\n\nYour account has been successfully registered with PrivateHire Cars.\n\nAccount Details:\n- Account Code: ${accountCode}\n- Email: ${toEmail}\n- Linked Mock Card: ${mockCardRef}\n- Registration Time: ${regTime}\n\nThank you for choosing PrivateHire Cars!`;
   
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
@@ -75,6 +98,10 @@ const sendConfirmationEmail = async ({ toEmail, name, accountCode, mockCardRef }
           <tr>
             <td style="padding: 10px; border-bottom: 1px solid #ddd; color: #666;">Mock Card Reference:</td>
             <td style="padding: 10px; border-bottom: 1px solid #ddd; font-weight: bold;">${mockCardRef}</td>
+          </tr>
+          <tr>
+            <td style="padding: 10px; border-bottom: 1px solid #ddd; color: #666;">Registration Time:</td>
+            <td style="padding: 10px; border-bottom: 1px solid #ddd; font-weight: bold;">${regTime}</td>
           </tr>
         </table>
         <p>You can now use your registered email and password to sign in.</p>
@@ -407,14 +434,17 @@ const sendBookingConfirmationEmail = async ({
   pickupAddress,
   dropoffAddress,
   pickupTime,
+  bookingTime,
   serviceName,
   vehicleCapacity,
   fareAmount,
   paymentMethod,
   paymentStatus,
 }) => {
+  const formattedPickupTime = formatEmailDateTime(pickupTime);
+  const formattedBookingTime = formatEmailDateTime(bookingTime || new Date());
   const subject = `[PrivateHire Cars] Booking Confirmed — ${bookingCode}`;
-  const textContent = `Hello ${name},\n\nYour booking ${bookingCode} has been confirmed.\n\nJourney Details:\n- Service: ${serviceName}\n- Pickup: ${pickupAddress}\n- Destination: ${dropoffAddress}\n- Pickup Time: ${new Date(pickupTime).toLocaleString('en-GB')}\n- Capacity: ${vehicleCapacity} passengers\n- Total Fare: £${Number(fareAmount).toFixed(2)} GBP\n- Payment: ${paymentMethod} (${paymentStatus})\n\nThank you for choosing PrivateHire Cars London!`;
+  const textContent = `Hello ${name},\n\nYour booking ${bookingCode} has been confirmed.\n\nJourney Details:\n- Service: ${serviceName}\n- Booking Time: ${formattedBookingTime}\n- Pickup: ${pickupAddress}\n- Destination: ${dropoffAddress}\n- Pickup Time: ${formattedPickupTime}\n- Capacity: ${vehicleCapacity} passengers\n- Total Fare: £${Number(fareAmount).toFixed(2)} GBP\n- Payment: ${paymentMethod} (${paymentStatus})\n\nThank you for choosing PrivateHire Cars London!`;
   
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #25352e; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
@@ -426,10 +456,11 @@ const sendBookingConfirmationEmail = async ({
         <p>Your executive chauffeur booking has been confirmed with PrivateHire Cars London.</p>
         <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
           <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Booking Code:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; font-weight: bold; color: #164B3B;">${bookingCode}</td></tr>
+          <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Booking Time:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; font-weight: bold;">${formattedBookingTime}</td></tr>
           <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Service:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; font-weight: bold;">${serviceName}</td></tr>
           <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Pickup:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd;">${pickupAddress}</td></tr>
           <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Destination:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd;">${dropoffAddress}</td></tr>
-          <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Pickup Time:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd;">${new Date(pickupTime).toLocaleString('en-GB')}</td></tr>
+          <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Pickup Time:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; font-weight: bold; color: #164B3B;">${formattedPickupTime}</td></tr>
           <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Vehicle Capacity:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd;">${vehicleCapacity} Passengers</td></tr>
           <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Total Fare:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; font-weight: bold; color: #3A8B68;">£${Number(fareAmount).toFixed(2)} GBP</td></tr>
           <tr><td style="padding: 8px 10px; border-bottom: 1px solid #ddd; color: #666;">Payment:</td><td style="padding: 8px 10px; border-bottom: 1px solid #ddd;">${paymentMethod} (${paymentStatus})</td></tr>
@@ -506,9 +537,11 @@ const sendEmail = async ({ toEmail, subject, textContent, htmlContent, text, htm
 /**
  * Send real email to customer replying to their enquiry
  */
-const sendEnquiryReplyEmail = async ({ toEmail, customerName, enquiryCode, subject, originalMessage, replyContent, staffName }) => {
+const sendEnquiryReplyEmail = async ({ toEmail, customerName, enquiryCode, subject, originalMessage, replyContent, staffName, repliedAt, createdAt }) => {
+  const formattedReplyTime = formatEmailDateTime(repliedAt || new Date());
+  const formattedEnquiryTime = createdAt ? formatEmailDateTime(createdAt) : null;
   const emailSubject = `[PrivateHire Cars] Response to enquiry ${enquiryCode}: ${subject || 'Customer Support'}`;
-  const textContent = `Hello ${customerName || 'Valued Customer'},\n\nOur operations team has reviewed your enquiry (${enquiryCode}):\n\n"${originalMessage || ''}"\n\nStaff Response:\n${replyContent}\n\nReplied by: ${staffName || 'Customer Operations Desk'} at ${new Date().toLocaleString('en-GB')}\n\nPrivateHire Cars London`;
+  const textContent = `Hello ${customerName || 'Valued Customer'},\n\nOur operations team has reviewed your enquiry (${enquiryCode})${formattedEnquiryTime ? ` submitted on ${formattedEnquiryTime}` : ''}:\n\n"${originalMessage || ''}"\n\nStaff Response:\n${replyContent}\n\nReplied by: ${staffName || 'Customer Operations Desk'} at ${formattedReplyTime}\n\nPrivateHire Cars London`;
   const emailHtml = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #25352E; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
       <div style="background-color: #164B3B; color: #fff; padding: 20px; text-align: center;">
@@ -516,7 +549,7 @@ const sendEnquiryReplyEmail = async ({ toEmail, customerName, enquiryCode, subje
       </div>
       <div style="padding: 24px;">
         <p>Dear <strong>${customerName || 'Valued Customer'}</strong>,</p>
-        <p>Thank you for contacting PrivateHire Cars Customer Service. Our operations team has reviewed your enquiry (Reference: <strong>${enquiryCode}</strong>):</p>
+        <p>Thank you for contacting PrivateHire Cars Customer Service. Our operations team has reviewed your enquiry (Reference: <strong>${enquiryCode}</strong>${formattedEnquiryTime ? ` &bull; Submitted: <strong>${formattedEnquiryTime}</strong>` : ''}):</p>
         <div style="background: #F4F1EA; border-left: 4px solid #164B3B; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
           <p style="margin: 0; font-style: italic; color: #5E7168;">"${originalMessage || ''}"</p>
         </div>
@@ -524,7 +557,7 @@ const sendEnquiryReplyEmail = async ({ toEmail, customerName, enquiryCode, subje
         <div style="background: #E8F5E9; border-left: 4px solid #2E7D32; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
           <p style="margin: 0; font-weight: 500;">${replyContent.replace(/\n/g, '<br>')}</p>
         </div>
-        <p style="font-size: 12px; color: #84988F; margin-top: 24px;">Replied by: <strong>${staffName || 'Customer Operations Desk'}</strong> at ${new Date().toLocaleString('en-GB')}</p>
+        <p style="font-size: 12px; color: #84988F; margin-top: 24px;">Replied by: <strong>${staffName || 'Customer Operations Desk'}</strong> at ${formattedReplyTime}</p>
       </div>
       <div style="background-color: #f8fafc; padding: 14px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0;">
         PrivateHire Cars London &bull; Licensed Minicab Dispatch Service
@@ -546,6 +579,7 @@ const getEmailHistory = () => {
 };
 
 module.exports = {
+  formatEmailDateTime,
   sendConfirmationEmail,
   sendBookingConfirmationEmail,
   sendSpecialOfferEmail,
