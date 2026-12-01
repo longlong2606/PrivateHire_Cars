@@ -536,7 +536,7 @@
     </nav>
 
     <h1 class="page-title">Loyalty Privileges &amp; Special Offers</h1>
-    <p class="page-subtitle">Frequent travellers with 3 or more completed bookings receive an exclusive £10 GBP voucher code redeemable on their next booking.</p>
+    <p class="page-subtitle">Frequent travellers earn an exclusive £10 GBP voucher code for every 3 completed bookings, redeemable on their next journey.</p>
 
     <!-- Offer Display Area -->
     <div id="offer-display-container">
@@ -553,7 +553,7 @@
         Loyalty Offer Terms
       </h3>
       <ul style="font-size: 13.5px; color: var(--text-muted); line-height: 1.8; padding-left: 20px;">
-        <li><strong>Eligibility Rule:</strong> You qualify once you reach <strong>3 or more Completed bookings</strong>.</li>
+        <li><strong>Eligibility Rule:</strong> You earn <strong>1 exclusive £10.00 GBP voucher for every 3 Completed bookings</strong> (e.g., 3 completed = 1 voucher, 6 completed = 2 vouchers, 9 completed = 3 vouchers).</li>
         <li><strong>Deduction:</strong> The voucher discount (£10 GBP) is deducted <strong>after</strong> the automatic 15% online booking discount.</li>
         <li><strong>Redemption:</strong> Enter the voucher code on the booking review screen. A voucher code is consumed once the booking is successfully confirmed.</li>
         <li><strong>No Expiry:</strong> Your recommended loyalty discount does not expire.</li>
@@ -718,6 +718,24 @@
                 <div class="offers-stat-lbl">Completed Journeys</div>
               </div>
             </div>
+
+            ${(() => {
+              const remainder = completedCount % 3;
+              const toNext = 3 - remainder;
+              const nextPct = Math.round((remainder / 3) * 100);
+              const nextVoucherNum = Math.floor(completedCount / 3) + 1;
+              return `
+                <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+                  <div style="font-size: 13px; color: var(--text-muted);">
+                    <strong style="color: var(--text-main);">Progress to Reward #${nextVoucherNum}:</strong>
+                    ${remainder} / 3 completed journeys — complete <strong>${toNext} more journey${toNext === 1 ? '' : 's'}</strong> to unlock your next £10.00 GBP voucher.
+                  </div>
+                  <div style="width: 180px; background: rgba(22, 75, 59, 0.1); height: 8px; border-radius: 8px; overflow: hidden;">
+                    <div style="background: linear-gradient(90deg, var(--accent-emerald), var(--primary)); width: ${nextPct}%; height: 100%; border-radius: 8px;"></div>
+                  </div>
+                </div>
+              `;
+            })()}
 
             <div style="margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;">
               <h2 style="font-family: var(--font-heading); font-size: 18px; font-weight: 700; color: var(--text-main);">

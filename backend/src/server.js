@@ -122,6 +122,16 @@ const startServer = async () => {
     // Kết nối database trước khi lắng nghe port
     await initConnection();
 
+    // Đồng bộ ưu đãi Loyalty cho toàn bộ tài khoản (mỗi 3 booking hoàn thành = 1 offer)
+    const SpecialOfferModel = require('./models/specialOfferModel');
+    SpecialOfferModel.syncAllAccountsLoyaltyOffers({ sendEmail: false, notify: true })
+      .then((summary) => {
+        if (summary && summary.adjustedCount > 0) {
+          console.log(`🎁 [Loyalty Sync] Reconciled loyalty offers for ${summary.adjustedCount} account(s).`);
+        }
+      })
+      .catch((err) => console.warn('⚠️ [Loyalty Sync] Startup sync warning:', err.message));
+
     const server = app.listen(PORT, () => {
       console.log('=========================================================');
       console.log(`🚀 [Backend Server] Đang chạy tại: http://localhost:${PORT}`);

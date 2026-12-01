@@ -271,25 +271,23 @@ class CustomerFeatureController {
   }
 
   /**
-   * [SCRUM-28]: Lấy danh sách ưu đãi khách hàng thân thiết (Special-offer recommendation)
-   * AC1: Opening Offers page creates recommendation only if customer has >= 3 Completed bookings and has never received one.
-   * AC2: Shows customer-linked offer code + configured discount (e.g. £10 GBP); no expiry date.
-   * AC3: Offer appears in account and real recommendation email is sent.
-   * AC4: Reopening shows existing recommendation; no new one created.
-   * AC5: Only linked customer can access/use it; redeemable for one confirmed booking.
+   * [SCRUM-28]: Lấy danh sách ưu đãi khách hàng thân thiết (Every 3 Completed bookings = 1 Offer)
+   * Reconciles offers so each account holds Math.floor(completedCount / 3) loyalty offers.
    */
   static async getMyOffers(req, res) {
     try {
       const customerId = req.user.id;
-      // Award 1 loyalty voucher for every 3 completed trips (SCRUM-28 / P09 milestone rule)
+      // Award/reconcile 1 loyalty voucher for every 3 completed trips (Math.floor(completedCount / 3))
       const offers = await SpecialOfferModel.awardMilestoneLoyaltyOffers(customerId, req.user);
       const completedCount = await BookingModel.countCompletedByCustomer(customerId);
+      const expectedOffersCount = Math.floor(completedCount / 3);
 
       res.json({
         success: true,
         offers,
         offer: offers.length > 0 ? offers[0] : null,
         completedCount,
+        expectedOffersCount,
       });
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });

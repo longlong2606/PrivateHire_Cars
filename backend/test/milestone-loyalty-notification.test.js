@@ -59,18 +59,63 @@ describe('Sprint Feature: Milestone Loyalty Vouchers (Every 3 Trips) & Booking C
     const completedCount = await BookingModel.countCompletedByCustomer(customerId);
     assert.equal(completedCount, 6, 'Should have exactly 6 completed journeys');
 
-    // Call awardMilestoneLoyaltyOffers (Rule 11: Single recommendation when >= 3 completed trips)
-    const offers = await SpecialOfferModel.awardMilestoneLoyaltyOffers(customerId, testCustomer);
-    assert.equal(offers.length, 1, 'Should receive exactly 1 loyalty voucher recommendation for completing >= 3 journeys');
+    // Call awardMilestoneLoyaltyOffers (Every 3 completed trips = 1 offer -> floor(6 / 3) = 2)
+    const offers = await SpecialOfferModel.awardMilestoneLoyaltyOffers(customerId, testCustomer, { sendEmail: false });
+    assert.equal(offers.length, 2, 'Should receive exactly 2 loyalty vouchers for completing 6 journeys');
 
     // Verify reopening Offers does not create duplicates
-    const reopenOffers = await SpecialOfferModel.awardMilestoneLoyaltyOffers(customerId, testCustomer);
-    assert.equal(reopenOffers.length, 1, 'Reopening offers must not create duplicate vouchers');
+    const reopenOffers = await SpecialOfferModel.awardMilestoneLoyaltyOffers(customerId, testCustomer, { sendEmail: false });
+    assert.equal(reopenOffers.length, 2, 'Reopening offers must not create duplicate vouchers');
 
-    // Verify notifications created
+    // Verify notifications created (1 per newly awarded offer)
     const notifs = await NotificationModel.getForAccount(customerId);
     const promoNotifs = notifs.filter(n => n.type === 'PROMO_AWARDED');
-    assert.equal(promoNotifs.length, 1, 'Should have exactly 1 PROMO_AWARDED notification');
+    assert.equal(promoNotifs.length, 2, 'Should have exactly 2 PROMO_AWARDED notifications');
+
+    // Mark the older voucher as used, then verify adding 3 more completed trips (total 9) grants 3rd voucher
+    await SpecialOfferModel.markUsed(offers[1].code);
+    for (let i = 7; i <= 9; i++) {
+      await BookingModel.create({
+        bookingCode: `BK-TEST-MLS-${i}-${Math.floor(1000 + Math.random() * 9000)}`,
+        accountId: customerId,
+        pickupAddress: 'London Heathrow Airport Terminal 5',
+        dropoffAddress: 'Mayfair, London',
+        pickupTime: new Date(),
+        passengerName: testCustomer.name,
+        passengerPhone: testCustomer.telephone,
+        status: 'COMPLETED',
+        paymentStatus: 'PAID',
+        finalFare: 45.00,
+      });
+    }
+    const offersAt9 = await SpecialOfferModel.awardMilestoneLoyaltyOffers(customerId, testCustomer, { sendEmail: false });
+    assert.equal(offersAt9.length, 3, 'Should receive 3 loyalty vouchers for 9 completed journeys');
+
+    // Verify reduction reconciliation: delete 4 completed bookings -> 5 remaining -> floor(5/3) = 1 offer
+    await db.query(
+      "DELETE FROM bookings WHERE id IN (SELECT id FROM bookings WHERE account_id = $1 AND status = 'COMPLETED' ORDER BY id DESC LIMIT 4)",
+      [customerId]
+    );
+    const offersAfterDrop = await SpecialOfferModel.awardMilestoneLoyaltyOffers(customerId, testCustomer, { sendEmail: false });
+    assert.equal(offersAfterDrop.length, 1, 'Should remove excess offers when completed bookings drop to 5 (floor(5/3) = 1)');
+    assert.equal(offersAfterDrop[0].is_used, true, 'Should prefer removing unused offers before already-redeemed offers');
+
+    // Restore to 6 completed bookings & sync all accounts
+    await BookingModel.create({
+      bookingCode: `BK-TEST-MLS-6R-${Math.floor(1000 + Math.random() * 9000)}`,
+      accountId: customerId,
+      pickupAddress: 'London Heathrow Airport Terminal 5',
+      dropoffAddress: 'Mayfair, London',
+      pickupTime: new Date(),
+      passengerName: testCustomer.name,
+      passengerPhone: testCustomer.telephone,
+      status: 'COMPLETED',
+      paymentStatus: 'PAID',
+      finalFare: 45.00,
+    });
+    await SpecialOfferModel.syncAllAccountsLoyaltyOffers({ sendEmail: false, notify: true });
+    const finalOffers = await SpecialOfferModel.getOffersForAccount(customerId);
+    assert.equal(finalOffers.length, 2, 'syncAllAccountsLoyaltyOffers must ensure 6 completed bookings have 2 loyalty offers');
   });
 
   test('2. Booking creation records in-account notification with link to booking', async () => {

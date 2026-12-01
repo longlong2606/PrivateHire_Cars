@@ -61,56 +61,66 @@ const executeSchema = async (targetPool) => {
   } catch (_) {}
 };
 
-// Khởi tạo kết nối
+// Khởi tạo kết nối (chống chạy đồng thời gây deadlock)
+let initPromise = null;
 const initConnection = async () => {
-  try {
-    const client = await realPool.connect();
-    const result = await client.query('SELECT NOW() as server_time, current_database() as db_name');
-    client.release();
+  if (activePool) return true;
+  if (initPromise) return initPromise;
 
-    activePool = realPool;
-    dbStatus.connected = true;
-    dbStatus.mode = 'POSTGRESQL';
-    dbStatus.database = result.rows[0].db_name;
-    dbStatus.error = null;
-
-    console.log('---------------------------------------------------------');
-    console.log(`✅ [Database] Đã kết nối PostgreSQL thành công!`);
-    console.log(`📡 [Database] Host: ${dbStatus.host}:${dbStatus.port} | DB: ${dbStatus.database}`);
-    console.log('---------------------------------------------------------');
-
-    // Tự động tạo bảng nếu chưa có
-    await executeSchema(activePool);
-    console.log('✅ [Database] Đã đồng bộ bảng "accounts" và "mock_cards" vào PostgreSQL!');
-
-    return true;
-  } catch (error) {
-    dbStatus.error = error.message;
-    console.warn('---------------------------------------------------------');
-    console.warn(`⚠️ [Database] Không thể kết nối tới PostgreSQL (${dbStatus.host}:${dbStatus.port})`);
-    console.warn(`   Nguyên nhân: ${error.message}`);
-    console.warn(`🔄 [Database] Tự động kích hoạt cơ chế pg-mem (PostgreSQL in-memory) để ứng dụng có thể chạy ngay trên máy nhóm mà không bị dừng.`);
-    console.warn(`💡 [Database Tip] Để kết nối PostgreSQL thật: cài PostgreSQL hoặc chạy "docker compose up -d"`);
-    console.warn('---------------------------------------------------------');
-
+  initPromise = (async () => {
     try {
-      const { newDb } = require('pg-mem');
-      const memDb = newDb();
-      const { Pool: MemPool } = memDb.adapters.createPg();
-      activePool = new MemPool();
-
-      await executeSchema(activePool);
+      const client = await realPool.connect();
+      const result = await client.query('SELECT NOW() as server_time, current_database() as db_name');
+      client.release();
 
       dbStatus.connected = true;
-      dbStatus.mode = 'PG_MEM_FALLBACK';
-      console.log('✅ [Database Fallback] pg-mem đã sẵn sàng với bảng "accounts" và "mock_cards" mẫu!');
+      dbStatus.mode = 'POSTGRESQL';
+      dbStatus.database = result.rows[0].db_name;
+      dbStatus.error = null;
+
+      console.log('---------------------------------------------------------');
+      console.log(`✅ [Database] Đã kết nối PostgreSQL thành công!`);
+      console.log(`📡 [Database] Host: ${dbStatus.host}:${dbStatus.port} | DB: ${dbStatus.database}`);
+      console.log('---------------------------------------------------------');
+
+      // Tự động tạo bảng nếu chưa có
+      await executeSchema(realPool);
+      activePool = realPool;
+      console.log('✅ [Database] Đã đồng bộ bảng "accounts" và "mock_cards" vào PostgreSQL!');
+
       return true;
-    } catch (memError) {
-      console.error('❌ [Database Fallback] Lỗi pg-mem:', memError.message);
-      dbStatus.connected = false;
-      return false;
+    } catch (error) {
+      dbStatus.error = error.message;
+      console.warn('---------------------------------------------------------');
+      console.warn(`⚠️ [Database] Không thể kết nối tới PostgreSQL (${dbStatus.host}:${dbStatus.port})`);
+      console.warn(`   Nguyên nhân: ${error.message}`);
+      console.warn(`🔄 [Database] Tự động kích hoạt cơ chế pg-mem (PostgreSQL in-memory) để ứng dụng có thể chạy ngay trên máy nhóm mà không bị dừng.`);
+      console.warn(`💡 [Database Tip] Để kết nối PostgreSQL thật: cài PostgreSQL hoặc chạy "docker compose up -d"`);
+      console.warn('---------------------------------------------------------');
+
+      try {
+        const { newDb } = require('pg-mem');
+        const memDb = newDb();
+        const { Pool: MemPool } = memDb.adapters.createPg();
+        const memPool = new MemPool();
+
+        await executeSchema(memPool);
+        activePool = memPool;
+
+        dbStatus.connected = true;
+        dbStatus.mode = 'PG_MEM_FALLBACK';
+        console.log('✅ [Database Fallback] pg-mem đã sẵn sàng với bảng "accounts" và "mock_cards" mẫu!');
+        return true;
+      } catch (memError) {
+        console.error('❌ [Database Fallback] Lỗi pg-mem:', memError.message);
+        dbStatus.connected = false;
+        initPromise = null;
+        return false;
+      }
     }
-  }
+  })();
+
+  return initPromise;
 };
 
 // Hàm query mặc định

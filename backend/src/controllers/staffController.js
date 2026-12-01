@@ -406,10 +406,10 @@ class StaffController {
         await BookingModel.updateStatus(bookingId, status);
       }
 
-      // [P09]: If booking becomes COMPLETED, award 1 loyalty voucher for every 3 completed trips!
-      if (status === 'COMPLETED' && booking.account_id) {
+      // [P09]: If booking becomes COMPLETED (or was COMPLETED), reconcile loyalty vouchers (Math.floor(completedCount / 3))
+      if ((status === 'COMPLETED' || booking.status === 'COMPLETED') && booking.account_id) {
         await SpecialOfferModel.awardMilestoneLoyaltyOffers(booking.account_id).catch(err => {
-          console.error('Error awarding milestone loyalty offer on completion:', err);
+          console.error('Error syncing milestone loyalty offer on status update:', err);
         });
       }
 
@@ -1038,7 +1038,7 @@ class StaffController {
         return res.status(404).json({ success: false, message: 'Customer account not found.' });
       }
 
-      const vouchers = await SpecialOfferModel.getOffersForAccount(customerId);
+      const vouchers = await SpecialOfferModel.awardMilestoneLoyaltyOffers(customerId, customer, { sendEmail: false });
       const activeVouchers = vouchers.filter(v => !v.is_used);
 
       res.status(200).json({
