@@ -1215,6 +1215,11 @@
         } else if (bStatus === 'CONFIRMED') {
           const dName = b.requested_driver_name || b.driver_name || 'Requested Chauffeur';
           driverSummary = `Chauffeur: <strong>${escapeHtml(dName)}</strong> <span style="font-size: 11px; color: #856404; font-weight: 600;">(Reserved - Awaiting Staff Allocation)</span>`;
+        } else if (bStatus === 'CANCELLED') {
+          const dName = b.assigned_driver_name || b.requested_driver_name || b.driver_name;
+          driverSummary = dName
+            ? `Chauffeur: <strong>${escapeHtml(dName)}</strong> <span style="font-size: 11px; color: var(--text-dim);">(Released on Cancellation)</span>`
+            : `Chauffeur: <span style="color: var(--text-dim);">Released on Cancellation</span>`;
         } else {
           const dName = b.assigned_driver_name || b.driver_name || 'Assigned Chauffeur';
           driverSummary = `Chauffeur: <strong>${escapeHtml(dName)}</strong> <span style="font-size: 11px; color: #084298; font-weight: 600;">(Officially Assigned)</span>`;
@@ -1432,20 +1437,25 @@
       if (pStatus === 'PAID') paymentClass = 'badge-paid';
       if (pStatus === 'REFUNDED') paymentClass = 'badge-refunded';
 
-      // Chauffeur information (Proper distinction between requested vs assigned)
+      // Chauffeur information (Proper distinction between requested vs assigned, never invent fake fallback driver/car)
       const isAssigned = ['ASSIGNED', 'ENROUTE', 'COMPLETED'].includes(bStatus);
-      const driverName = (isAssigned ? (b.assigned_driver_name || b.driver_name) : (b.requested_driver_name || b.driver_name)) || 'Arthur Pendelton';
-      const driverCode = b.driver_code || 'DRV-001';
-      const driverPhone = b.driver_phone || '+44 7700 900123';
-      const driverRef = b.driver_ref || 'TFL-PHD-48291';
+      const resolvedDriverName = isAssigned
+        ? (b.assigned_driver_name || b.driver_name)
+        : (bStatus === 'CANCELLED'
+          ? (b.assigned_driver_name || b.requested_driver_name || b.driver_name)
+          : (b.requested_driver_name || b.driver_name));
+      const driverName = resolvedDriverName || (bStatus === 'CANCELLED' ? 'Released on Cancellation' : 'Awaiting Assignment');
+      const driverCode = b.driver_code || '—';
+      const driverPhone = b.driver_phone || '—';
+      const driverRef = b.driver_ref || '—';
       const driverStatus = chauffeurBadgeText;
 
       // Vehicle information
-      const vehicleModel = b.vehicle_model || b.car_type || 'Mercedes-Benz E-Class Saloon';
-      const vehicleReg = b.vehicle_reg || 'LD68 PHC';
-      const vehicleColour = b.vehicle_colour || 'Obsidian Black';
+      const vehicleModel = b.vehicle_model || b.car_type || 'Standard Executive Vehicle';
+      const vehicleReg = b.vehicle_reg || '—';
+      const vehicleColour = b.vehicle_colour || '—';
       const vehicleCapacity = b.vehicle_capacity_seats || b.vehicle_capacity || (b.car_type && b.car_type.includes('7') ? 7 : 4);
-      const vehicleStatus = b.vehicle_status || 'ACTIVE IN SERVICE';
+      const vehicleStatus = bStatus === 'CANCELLED' ? 'RELEASED' : (b.vehicle_status || 'ACTIVE IN SERVICE');
       const passengerCount = b.passenger_count || (b.notes && b.notes.match(/Passengers:\s*(\d+)/i) ? parseInt(b.notes.match(/Passengers:\s*(\d+)/i)[1], 10) : null) || 1;
 
       // Fare details
@@ -1524,7 +1534,7 @@
             </div>
             <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--text-muted);">
               <div><span style="color: var(--text-dim);">Driver Code:</span> <strong style="color: var(--text-main); font-family: var(--font-mono);">${escapeHtml(driverCode)}</strong></div>
-              <div><span style="color: var(--text-dim);">Direct Phone:</span> <a href="tel:${escapeHtml(driverPhone)}" style="color: var(--primary); text-decoration: underline; font-weight: 600;">${escapeHtml(driverPhone)}</a></div>
+              <div><span style="color: var(--text-dim);">Direct Phone:</span> ${driverPhone && driverPhone !== '—' ? `<a href="tel:${escapeHtml(driverPhone)}" style="color: var(--primary); text-decoration: underline; font-weight: 600;">${escapeHtml(driverPhone)}</a>` : '<span style="color: var(--text-main); font-weight: 600;">—</span>'}</div>
               <div><span style="color: var(--text-dim);">TfL License Ref:</span> <span style="font-family: var(--font-mono); font-size: 11.5px; color: var(--text-main);">${escapeHtml(driverRef)}</span></div>
               <div style="margin-top: 2px;"><span style="color: var(--text-dim);">Allocation Status:</span> <span class="badge-status ${chauffeurBadgeClass}" style="padding: 2px 7px; font-size: 10.5px;">${escapeHtml(driverStatus)}</span></div>
             </div>
@@ -1635,6 +1645,7 @@
         ? window.formatBookingDateTime(b.pickup_time, { withWeekday: true })
         : new Date(b.pickup_time).toLocaleString('en-GB');
 
+      const bStatus = (b.status || '').toUpperCase();
       const isPaid = (b.payment_status || '').toUpperCase() === 'PAID';
       const isRefunded = (b.payment_status || '').toUpperCase() === 'REFUNDED';
       const baseFare = parseFloat(b.base_fare || b.fare_amount || 0).toFixed(2);
@@ -1695,7 +1706,7 @@
           </div>
           <div style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Vehicle &amp; Chauffeur:</span>
-            <span>${escapeHtml(b.vehicle_model || 'Executive Saloon')} (${escapeHtml(b.vehicle_reg || 'Fleet')}) • ${escapeHtml(b.driver_name || 'Assigned Driver')}</span>
+            <span>${escapeHtml(b.vehicle_model || b.car_type || 'Executive Saloon')}${b.vehicle_reg ? ` (${escapeHtml(b.vehicle_reg)})` : ''} • ${escapeHtml(b.assigned_driver_name || b.requested_driver_name || b.driver_name || (bStatus === 'CANCELLED' ? 'Released on Cancellation' : 'Assigned Driver'))}</span>
           </div>
           <div style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Pickup Address:</span>

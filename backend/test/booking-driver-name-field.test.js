@@ -201,14 +201,17 @@ test('Database & Model: Field driver_name in bookings table linked to chauffeur'
     assert.equal(directRow.rows[0].driver_name, 'Beatrice Baudelaire');
   });
 
-  await t.test('7. BookingModel.cancelBooking: clears driver_name, driver_id and requested_driver_id', async () => {
+  await t.test('7. BookingModel.cancelBooking: clears active driver/vehicle columns while preserving cancelled snapshot for display', async () => {
+    const futurePickup = new Date(Date.now() + 72 * 3600 * 1000);
     const booking = await BookingModel.create({
       bookingCode: 'BK-CANCEL-07',
       accountId: customer.id,
       pickupAddress: 'Chelsea, London',
       dropoffAddress: 'Heathrow Airport',
+      pickupTime: futurePickup,
       passengerName: customer.name,
       passengerPhone: customer.telephone,
+      vehicleId: vehicle.id,
       driverId: driver1.id,
       status: 'CONFIRMED',
     });
@@ -217,10 +220,37 @@ test('Database & Model: Field driver_name in bookings table linked to chauffeur'
     const cancelled = await BookingModel.cancelBooking(booking.id);
     assert.equal(cancelled.status, 'CANCELLED');
     assert.equal(cancelled.driver_id, null);
+    assert.equal(cancelled.vehicle_id, null);
     assert.equal(cancelled.driver_name, null);
+    assert.equal(cancelled.cancelled_driver_id, driver1.id);
+    assert.equal(cancelled.cancelled_vehicle_id, vehicle.id);
 
-    const directRow = await db.query('SELECT status, driver_id, driver_name FROM bookings WHERE id = $1', [booking.id]);
+    const directRow = await db.query(
+      'SELECT status, driver_id, vehicle_id, driver_name, cancelled_driver_id, cancelled_vehicle_id FROM bookings WHERE id = $1',
+      [booking.id]
+    );
     assert.equal(directRow.rows[0].driver_id, null);
+    assert.equal(directRow.rows[0].vehicle_id, null);
     assert.equal(directRow.rows[0].driver_name, null);
+    assert.equal(directRow.rows[0].cancelled_driver_id, driver1.id);
+    assert.equal(directRow.rows[0].cancelled_vehicle_id, vehicle.id);
+
+    // Joined queries (used by View Details, View Receipt, Staff Queue) MUST show the exact same vehicle & driver as before cancellation
+    const reloadedById = await BookingModel.findById(booking.id);
+    assert.equal(reloadedById.driver_name, 'Arthur Pendelton');
+    assert.equal(reloadedById.driver_code, driver1.driver_code);
+    assert.equal(reloadedById.vehicle_reg, vehicle.reg_number);
+
+    const accountBookings = await BookingModel.findByAccountId(customer.id);
+    const reloadedCancelled = accountBookings.find(b => b.id === booking.id);
+    assert.equal(reloadedCancelled.driver_name, 'Arthur Pendelton');
+    assert.equal(reloadedCancelled.vehicle_reg, vehicle.reg_number);
+
+    // Resources must still be completely free for other bookings
+    const hasConflictAfterCancel = await BookingModel.hasVehicleConflict({
+      vehicleId: vehicle.id,
+      pickupTime: booking.pickup_time,
+    });
+    assert.equal(hasConflictAfterCancel, false, 'Cancelled booking must NOT hold vehicle in availability checks');
   });
 });

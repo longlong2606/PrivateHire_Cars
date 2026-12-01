@@ -1,5 +1,45 @@
 const db = require('../config/db');
 
+const BOOKING_DETAILS_SELECT = `
+  SELECT b.*, 
+         v.reg_number AS vehicle_reg, 
+         v.make_model AS vehicle_model,
+         v.colour AS vehicle_colour,
+         v.capacity AS vehicle_capacity_seats,
+         v.status AS vehicle_status,
+         COALESCE(d.name, rd.name, vd.name) AS resolved_driver_name,
+         COALESCE(d.telephone, rd.telephone, vd.telephone) AS driver_phone,
+         COALESCE(d.driver_code, rd.driver_code, vd.driver_code) AS driver_code,
+         COALESCE(d.reference_number, rd.reference_number, vd.reference_number) AS driver_ref,
+         COALESCE(d.status, rd.status, vd.status) AS driver_status,
+         rd.id AS requested_driver_id_val,
+         rd.name AS requested_driver_name,
+         rd.driver_code AS requested_driver_code,
+         rd.telephone AS requested_driver_phone,
+         rd.reference_number AS requested_driver_ref,
+         d.id AS assigned_driver_id_val,
+         d.name AS assigned_driver_name,
+         d.driver_code AS assigned_driver_code,
+         d.telephone AS assigned_driver_phone,
+         d.reference_number AS assigned_driver_ref,
+         r.id AS review_id, r.journey_rating, r.vehicle_rating, r.driver_rating, 
+         r.review_text, r.created_at AS review_created_at
+  FROM bookings b
+  LEFT JOIN vehicles v ON COALESCE(b.vehicle_id, b.cancelled_vehicle_id) = v.id
+  LEFT JOIN drivers d ON COALESCE(b.driver_id, b.cancelled_driver_id) = d.id
+  LEFT JOIN drivers rd ON COALESCE(b.requested_driver_id, b.cancelled_driver_id) = rd.id
+  LEFT JOIN drivers vd ON v.driver_id = vd.id
+  LEFT JOIN reviews r ON b.id = r.booking_id
+`;
+
+function normalizeBookingRow(row) {
+  if (!row) return null;
+  const driverName = row.resolved_driver_name || row.assigned_driver_name || row.requested_driver_name || row.driver_name || null;
+  const normalized = { ...row, driver_name: driverName };
+  delete normalized.resolved_driver_name;
+  return normalized;
+}
+
 class BookingModel {
   /**
    * Tạo cuốc xe mới
@@ -160,115 +200,31 @@ class BookingModel {
 
   static async findByAccountId(accountId) {
     const sql = `
-      SELECT b.*, 
-             v.reg_number AS vehicle_reg, 
-             v.make_model AS vehicle_model,
-             v.colour AS vehicle_colour,
-             v.capacity AS vehicle_capacity_seats,
-             v.status AS vehicle_status,
-             COALESCE(d.name, rd.name, vd.name) AS driver_name, 
-             COALESCE(d.telephone, rd.telephone, vd.telephone) AS driver_phone,
-             COALESCE(d.driver_code, rd.driver_code, vd.driver_code) AS driver_code,
-             COALESCE(d.reference_number, rd.reference_number, vd.reference_number) AS driver_ref,
-             COALESCE(d.status, rd.status, vd.status) AS driver_status,
-             rd.id AS requested_driver_id_val,
-             rd.name AS requested_driver_name,
-             rd.driver_code AS requested_driver_code,
-             rd.telephone AS requested_driver_phone,
-             rd.reference_number AS requested_driver_ref,
-             d.id AS assigned_driver_id_val,
-             d.name AS assigned_driver_name,
-             d.driver_code AS assigned_driver_code,
-             d.telephone AS assigned_driver_phone,
-             d.reference_number AS assigned_driver_ref,
-             r.id AS review_id, r.journey_rating, r.vehicle_rating, r.driver_rating, 
-             r.review_text, r.created_at AS review_created_at
-      FROM bookings b
-      LEFT JOIN vehicles v ON b.vehicle_id = v.id
-      LEFT JOIN drivers d ON b.driver_id = d.id
-      LEFT JOIN drivers rd ON b.requested_driver_id = rd.id
-      LEFT JOIN drivers vd ON v.driver_id = vd.id
-      LEFT JOIN reviews r ON b.id = r.booking_id
+      ${BOOKING_DETAILS_SELECT}
       WHERE b.account_id = $1 
       ORDER BY b.created_at DESC
     `;
     const result = await db.query(sql, [accountId]);
-    return result.rows;
+    return result.rows.map(normalizeBookingRow);
   }
 
   static async findById(id) {
     const sql = `
-      SELECT b.*, 
-             v.reg_number AS vehicle_reg, 
-             v.make_model AS vehicle_model,
-             v.colour AS vehicle_colour,
-             v.capacity AS vehicle_capacity_seats,
-             v.status AS vehicle_status,
-             COALESCE(d.name, rd.name, vd.name) AS driver_name, 
-             COALESCE(d.telephone, rd.telephone, vd.telephone) AS driver_phone,
-             COALESCE(d.driver_code, rd.driver_code, vd.driver_code) AS driver_code,
-             COALESCE(d.reference_number, rd.reference_number, vd.reference_number) AS driver_ref,
-             COALESCE(d.status, rd.status, vd.status) AS driver_status,
-             rd.id AS requested_driver_id_val,
-             rd.name AS requested_driver_name,
-             rd.driver_code AS requested_driver_code,
-             rd.telephone AS requested_driver_phone,
-             rd.reference_number AS requested_driver_ref,
-             d.id AS assigned_driver_id_val,
-             d.name AS assigned_driver_name,
-             d.driver_code AS assigned_driver_code,
-             d.telephone AS assigned_driver_phone,
-             d.reference_number AS assigned_driver_ref,
-             r.id AS review_id, r.journey_rating, r.vehicle_rating, r.driver_rating, 
-             r.review_text, r.created_at AS review_created_at
-      FROM bookings b
-      LEFT JOIN vehicles v ON b.vehicle_id = v.id
-      LEFT JOIN drivers d ON b.driver_id = d.id
-      LEFT JOIN drivers rd ON b.requested_driver_id = rd.id
-      LEFT JOIN drivers vd ON v.driver_id = vd.id
-      LEFT JOIN reviews r ON b.id = r.booking_id
+      ${BOOKING_DETAILS_SELECT}
       WHERE b.id = $1
     `;
     const result = await db.query(sql, [id]);
-    return result.rows[0] || null;
+    return normalizeBookingRow(result.rows[0]);
   }
 
   static async findByCode(bookingCode) {
     const sql = `
-      SELECT b.*, 
-             v.reg_number AS vehicle_reg, 
-             v.make_model AS vehicle_model,
-             v.colour AS vehicle_colour,
-             v.capacity AS vehicle_capacity_seats,
-             v.status AS vehicle_status,
-             COALESCE(d.name, rd.name, vd.name) AS driver_name, 
-             COALESCE(d.telephone, rd.telephone, vd.telephone) AS driver_phone,
-             COALESCE(d.driver_code, rd.driver_code, vd.driver_code) AS driver_code,
-             COALESCE(d.reference_number, rd.reference_number, vd.reference_number) AS driver_ref,
-             COALESCE(d.status, rd.status, vd.status) AS driver_status,
-             rd.id AS requested_driver_id_val,
-             rd.name AS requested_driver_name,
-             rd.driver_code AS requested_driver_code,
-             rd.telephone AS requested_driver_phone,
-             rd.reference_number AS requested_driver_ref,
-             d.id AS assigned_driver_id_val,
-             d.name AS assigned_driver_name,
-             d.driver_code AS assigned_driver_code,
-             d.telephone AS assigned_driver_phone,
-             d.reference_number AS assigned_driver_ref,
-             r.id AS review_id, r.journey_rating, r.vehicle_rating, r.driver_rating, 
-             r.review_text, r.created_at AS review_created_at
-      FROM bookings b
-      LEFT JOIN vehicles v ON b.vehicle_id = v.id
-      LEFT JOIN drivers d ON b.driver_id = d.id
-      LEFT JOIN drivers rd ON b.requested_driver_id = rd.id
-      LEFT JOIN drivers vd ON v.driver_id = vd.id
-      LEFT JOIN reviews r ON b.id = r.booking_id
+      ${BOOKING_DETAILS_SELECT}
       WHERE b.booking_code = $1
     `;
     if (!bookingCode) return null;
     const result = await db.query(sql, [String(bookingCode).trim()]);
-    return result.rows[0] || null;
+    return normalizeBookingRow(result.rows[0]);
   }
 
   static async updateStatus(id, status) {
@@ -549,7 +505,13 @@ class BookingModel {
   static async cancelBooking(id) {
     const res = await db.query(
       `UPDATE bookings 
-       SET status = 'CANCELLED', vehicle_id = NULL, driver_id = NULL, requested_driver_id = NULL, driver_name = NULL 
+       SET status = 'CANCELLED',
+           cancelled_vehicle_id = COALESCE(cancelled_vehicle_id, vehicle_id),
+           cancelled_driver_id = COALESCE(cancelled_driver_id, driver_id, requested_driver_id),
+           vehicle_id = NULL,
+           driver_id = NULL,
+           requested_driver_id = NULL,
+           driver_name = NULL 
        WHERE id = $1 
        RETURNING *`,
       [id]
@@ -562,7 +524,7 @@ class BookingModel {
       SELECT b.*, a.name AS customer_name, a.email AS customer_email, a.telephone AS customer_phone,
              v.reg_number AS vehicle_reg, v.make_model AS vehicle_model,
              v.colour AS vehicle_colour, v.capacity AS vehicle_capacity_seats, v.status AS vehicle_status,
-             COALESCE(d.name, rd.name, vd.name) AS driver_name, 
+             COALESCE(d.name, rd.name, vd.name) AS resolved_driver_name, 
              COALESCE(d.telephone, rd.telephone, vd.telephone) AS driver_phone,
              COALESCE(d.driver_code, rd.driver_code, vd.driver_code) AS driver_code,
              COALESCE(d.reference_number, rd.reference_number, vd.reference_number) AS driver_ref,
@@ -576,14 +538,14 @@ class BookingModel {
              d.driver_code AS assigned_driver_code
       FROM bookings b
       JOIN accounts a ON b.account_id = a.id
-      LEFT JOIN vehicles v ON b.vehicle_id = v.id
-      LEFT JOIN drivers d ON b.driver_id = d.id
-      LEFT JOIN drivers rd ON b.requested_driver_id = rd.id
+      LEFT JOIN vehicles v ON COALESCE(b.vehicle_id, b.cancelled_vehicle_id) = v.id
+      LEFT JOIN drivers d ON COALESCE(b.driver_id, b.cancelled_driver_id) = d.id
+      LEFT JOIN drivers rd ON COALESCE(b.requested_driver_id, b.cancelled_driver_id) = rd.id
       LEFT JOIN drivers vd ON v.driver_id = vd.id
       ORDER BY b.created_at DESC
     `;
     const res = await db.query(sql);
-    return res.rows;
+    return res.rows.map(normalizeBookingRow);
   }
 
   static async countCompletedByCustomer(accountId) {

@@ -1243,10 +1243,12 @@ const cancelBooking = async (req, res) => {
       }
     }
 
+    const cancelledDetails = (await BookingModel.findById(booking.id)) || cancelled;
+
     res.json({
       success: true,
       message: 'Booking cancelled successfully. Resources freed.',
-      booking: cancelled,
+      booking: cancelledDetails,
       refundCreated,
     });
   } catch (error) {

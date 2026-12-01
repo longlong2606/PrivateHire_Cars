@@ -291,6 +291,8 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS requested_driver_id INTEGER REFERE
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS assigned_staff_id INTEGER;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(10, 2) DEFAULT 0.00;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancelled_vehicle_id INTEGER REFERENCES vehicles(id);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancelled_driver_id INTEGER REFERENCES drivers(id);
 UPDATE bookings SET paid_amount = COALESCE(final_fare, fare_amount, 0.00) WHERE payment_status = 'PAID' AND (paid_amount IS NULL OR paid_amount = 0);
 
 CREATE OR REPLACE VIEW vouchers AS

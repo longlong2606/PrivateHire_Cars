@@ -1,6 +1,8 @@
 const { test, describe, before } = require('node:test');
 const assert = require('node:assert/strict');
-require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
+const { newDb } = require('pg-mem');
+const fs = require('fs');
+const path = require('path');
 
 const db = require('../src/config/db');
 const BookingModel = require('../src/models/bookingModel');
@@ -12,33 +14,32 @@ describe('Sprint Feature: Milestone Loyalty Vouchers (Every 3 Trips) & Booking C
   let testCustomer;
 
   before(async () => {
-    // Ensure test account exists
-    const res = await db.query(
-      "SELECT * FROM accounts WHERE email = 'milestone.test@example.com' LIMIT 1"
-    );
-    if (res.rows.length > 0) {
-      testCustomer = res.rows[0];
-    } else {
-      const created = await AccountModel.create({
-        accountCode: 'ACC-MLS-' + Math.floor(1000 + Math.random() * 9000),
-        name: 'Milestone Test User',
-        email: 'milestone.test@example.com',
-        address: '10 Downing Street, London',
-        telephone: '+44 7700 900888',
-        passwordHash: 'dummy-hashed-pass',
-        mockCardRef: '•••• •••• •••• 4242',
-      });
-      testCustomer = created;
-    }
+    const memDb = newDb();
+    const { Pool } = memDb.adapters.createPg();
+    const pool = new Pool();
+    const schemaPath = path.join(__dirname, '../src/database/schema.sql');
+    const schemaSql = fs.readFileSync(schemaPath, 'utf8');
+    await pool.query(schemaSql);
+    db.query = (sql, params) => pool.query(sql, params);
+
+    testCustomer = await AccountModel.create({
+      accountCode: 'ACC-MLS-' + Math.floor(1000 + Math.random() * 9000),
+      name: 'Milestone Test User',
+      email: 'milestone.test@example.com',
+      address: '10 Downing Street, London',
+      telephone: '+44 7700 900888',
+      passwordHash: 'dummy-hashed-pass',
+      mockCardRef: '•••• •••• •••• 4242',
+    });
   });
 
   test('1. Every 3 completed journeys awards a loyalty voucher (£10)', async () => {
     const customerId = testCustomer.id;
 
-    // Clean up test offers & test bookings for this account
+    // Clean up test offers & test bookings for this account (child tables before parent tables)
     await db.query("DELETE FROM notifications WHERE account_id = $1", [customerId]);
-    await db.query("DELETE FROM special_offers WHERE account_id = $1", [customerId]);
     await db.query("DELETE FROM bookings WHERE account_id = $1", [customerId]);
+    await db.query("DELETE FROM special_offers WHERE account_id = $1", [customerId]);
 
     // Create 6 completed bookings
     for (let i = 1; i <= 6; i++) {
