@@ -1,9 +1,25 @@
-version: '3.8'
-
 services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: privatehire-cars:latest
+    container_name: privatehire_cars_app
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      APP_TIMEZONE: Asia/Ho_Chi_Minh
+
   postgres:
     image: postgres:16-alpine
     container_name: scrum_postgres
+    profiles: ["local-db"]
     restart: always
     environment:
       POSTGRES_USER: postgres
@@ -17,4 +33,3 @@ services:
 
 volumes:
   pgdata:
-

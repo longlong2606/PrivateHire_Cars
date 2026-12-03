@@ -37,6 +37,16 @@ Nhấp đúp chuột vào file:
 👉 **`clean-database.bat`** (hoặc chạy lệnh `npm run db:clean`)
 * Xóa toàn bộ tài khoản, reset ID về số 1 để đăng ký lại từ đầu.
 
+### 4. Chạy toàn bộ dự án bằng Docker
+```bash
+# Chạy bằng Render PostgreSQL (nếu đã cấu hình backend/.env) hoặc pg-mem fallback:
+docker compose up -d --build
+
+# Sau khi chạy, truy cập ứng dụng tại:
+# Web & API: http://localhost:5000
+```
+* Lưu ý: Không bao gồm file `.env` trong Docker image để bảo mật thông tin kết nối DB và SMTP. Người nhận có thể truyền biến môi trường qua file `backend/.env` hoặc `-e DATABASE_URL=...` khi chạy container.
+
 ---
 
 ## 🛠️ CẤU TRÚC THƯ MỤC CHÍNH
