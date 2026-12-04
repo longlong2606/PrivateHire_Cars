@@ -1688,46 +1688,46 @@
         </div>
 
         <div style="font-size: 13px; line-height: 1.8; margin-bottom: 20px;">
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Booking Reference:</span>
             <strong>${escapeHtml(b.booking_code)}</strong>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Payment Reference:</span>
             <strong style="font-family: var(--font-mono); color: var(--primary);">${escapeHtml(curPaymentRef)}</strong>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Journey Date &amp; Time:</span>
             <span>${pickupDate}</span>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Service Type:</span>
             <span>${escapeHtml(b.service_name || 'Standard Service')}</span>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Vehicle &amp; Chauffeur:</span>
             <span>${escapeHtml(b.vehicle_model || b.car_type || 'Executive Saloon')}${b.vehicle_reg ? ` (${escapeHtml(b.vehicle_reg)})` : ''} • ${escapeHtml(b.assigned_driver_name || b.requested_driver_name || b.driver_name || (bStatus === 'CANCELLED' ? 'Released on Cancellation' : 'Assigned Driver'))}</span>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Pickup Address:</span>
             <span>${escapeHtml(b.pickup_address)}</span>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Dropoff Address:</span>
             <span>${escapeHtml(b.dropoff_address)}</span>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Payment Method:</span>
             <span><strong>${escapeHtml(curMethod)}</strong>${curCardRef ? ` (${escapeHtml(curCardRef)})` : ''}</span>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between; align-items: center;">
             <span style="color: var(--text-muted);">Payment Status:</span>
             <span style="background: ${isPaid ? '#D1E7DD' : (isRefunded ? '#E2E3E5' : '#FFF3CD')}; color: ${isPaid ? '#0F5132' : (isRefunded ? '#41464B' : '#856404')}; padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: 12px;">
               ${isPaid ? 'PAID ✓ (Transaction Approved)' : (isRefunded ? 'REFUNDED (Cancelled & Returned)' : 'UNPAID (Pending Cash Collection)')}
             </span>
           </div>
           ${b.staff_name ? `
-            <div style="display: flex; justify-content: space-between;">
+            <div class="receipt-row" style="display: flex; justify-content: space-between;">
               <span style="color: var(--text-muted);">Assisted by Staff:</span>
               <strong style="color: var(--primary);">${escapeHtml(b.staff_name)} (Dispatch Desk)</strong>
             </div>
@@ -1735,23 +1735,23 @@
         </div>
 
         <div style="background: var(--bg-surface, #FAF7F2); padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); margin-bottom: 16px;">
-          <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">
             <span>Standard Base Fare:</span>
             <span>£${baseFare} GBP</span>
           </div>
           ${parseFloat(onlineDiscount) > 0 ? `
-            <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--accent-emerald, #3A8B68); margin-bottom: 6px;">
+            <div class="receipt-row" style="display: flex; justify-content: space-between; font-size: 13px; color: var(--accent-emerald, #3A8B68); margin-bottom: 6px;">
               <span>Online Self-Service Discount (15%):</span>
               <span>-£${onlineDiscount} GBP</span>
             </div>
           ` : ''}
           ${parseFloat(promoDiscount) > 0 ? `
-            <div style="display: flex; justify-content: space-between; font-size: 13px; color: #8F6B27; font-weight: 600; margin-bottom: 6px;">
+            <div class="receipt-row" style="display: flex; justify-content: space-between; font-size: 13px; color: #8F6B27; font-weight: 600; margin-bottom: 6px;">
               <span>Loyalty Voucher (${escapeHtml(b.promo_code || 'VOUCHER')}):</span>
               <span>-£${promoDiscount} GBP</span>
             </div>
           ` : ''}
-          <div style="border-top: 1px solid var(--border-subtle); padding-top: 8px; margin-top: 6px; display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; color: var(--primary);">
+          <div class="receipt-row" style="border-top: 1px solid var(--border-subtle); padding-top: 8px; margin-top: 6px; display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; color: var(--primary);">
             <span>${isPaid ? 'Amount Recorded as Paid:' : (isRefunded ? 'Original Amount Paid (Now Refunded):' : 'Total Amount Due at End of Journey:')}</span>
             <span>£${curPaidAmount} GBP</span>
           </div>
@@ -1765,6 +1765,7 @@
           <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--primary); margin-bottom: 8px;">
             Payment &amp; Refund History
           </div>
+          <div class="table-container">
           <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
             <thead>
               <tr style="border-bottom: 1px solid var(--border-subtle); color: var(--text-muted);">
@@ -1801,6 +1802,7 @@
               ` : ''}
             </tbody>
           </table>
+          </div>
         </div>
         `;
       };

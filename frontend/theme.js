@@ -145,6 +145,22 @@
     document.body.style.overflow = '';
   };
 
+  // Auto-close mobile off-canvas sidebar on nav link / tab click or Escape
+  document.addEventListener('click', function (e) {
+    if (window.innerWidth > 992) return;
+    var target = e.target && e.target.closest ? e.target.closest('.app-sidebar .tab-btn, .app-sidebar .sidebar-link') : null;
+    if (target) {
+      window.closeStaffSidebar();
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      var sidebar = document.querySelector('.app-sidebar.sidebar-open');
+      if (sidebar) window.closeStaffSidebar();
+    }
+  });
+
   // 4b. Synchronize Customer / Staff Sidebar User Info
   window.syncSidebarUserInfo = function () {
     try {

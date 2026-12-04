@@ -2027,62 +2027,62 @@
         </div>
 
         <div style="font-size: 13px; line-height: 1.8; margin-bottom: 20px;">
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Booking Reference:</span>
             <strong style="color: var(--primary);" id="receipt-rendered-booking-ref">${escapeHtml(bookingCode)}</strong>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Payment Reference:</span>
             <strong style="font-family: var(--font-mono); color: var(--primary);" id="receipt-rendered-payment-ref">${escapeHtml(paymentRef)}</strong>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Passenger Name:</span>
             <strong>${escapeHtml(passengerName)}</strong>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Journey Date &amp; Time:</span>
             <span>${escapeHtml(pickupDate)}</span>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Service Type:</span>
             <span>${escapeHtml(serviceName)}</span>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Pickup Address:</span>
             <span>${escapeHtml(pickupAddress)}</span>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Dropoff Destination:</span>
             <span>${escapeHtml(dropoffAddress)}</span>
           </div>
-          <div style="display: flex; justify-content: space-between;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between;">
             <span style="color: var(--text-muted);">Payment Method:</span>
             <span><strong>${escapeHtml(payMethod)}</strong>${(payMethod === 'CASH' || payMethod === 'PAYPAL') ? '' : ` (${escapeHtml(cardRef)})`}</span>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between; align-items: center;">
             <span style="color: var(--text-muted);">Payment Status:</span>
             <span style="background: #D1E7DD; color: #0F5132; padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: 12px;">PAID ✓ (Transaction Approved)</span>
           </div>
         </div>
 
         <div style="background: var(--bg-surface, #FAF7F2); padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-          <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">
+          <div class="receipt-row" style="display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">
             <span>Standard Base Fare:</span>
             <span>£${baseFare} GBP</span>
           </div>
           ${parseFloat(onlineDiscount) > 0 ? `
-            <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--accent-emerald, #3A8B68); margin-bottom: 6px;">
+            <div class="receipt-row" style="display: flex; justify-content: space-between; font-size: 13px; color: var(--accent-emerald, #3A8B68); margin-bottom: 6px;">
               <span>Online Self-Service Discount (15%):</span>
               <span>-£${onlineDiscount} GBP</span>
             </div>
           ` : ''}
           ${parseFloat(promoDiscount) > 0 ? `
-            <div style="display: flex; justify-content: space-between; font-size: 13px; color: #8F6B27; font-weight: 600; margin-bottom: 6px;">
+            <div class="receipt-row" style="display: flex; justify-content: space-between; font-size: 13px; color: #8F6B27; font-weight: 600; margin-bottom: 6px;">
               <span>Loyalty Voucher (${escapeHtml(appliedOffer?.code || b.promoCode || b.promo_code || 'VOUCHER')}):</span>
               <span>-£${promoDiscount} GBP</span>
             </div>
           ` : ''}
-          <div style="border-top: 1px solid var(--border-subtle); padding-top: 8px; margin-top: 6px; display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; color: var(--primary);">
+          <div class="receipt-row" style="border-top: 1px solid var(--border-subtle); padding-top: 8px; margin-top: 6px; display: flex; justify-content: space-between; font-size: 16px; font-weight: 800; color: var(--primary);">
             <span>Amount Recorded as Paid:</span>
             <span>£${finalFare} GBP</span>
           </div>
