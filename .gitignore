@@ -2,11 +2,11 @@
 node_modules/
 */node_modules/
 
-# Environment files (keep .env.example)
+# Environment files (allow backend/.env as requested)
 .env
+!backend/.env
 .env.local
 .env.*.local
-backend/.env
 
 # Build outputs
 dist/

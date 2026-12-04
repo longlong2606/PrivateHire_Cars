@@ -1,3 +1,6 @@
+const path = require('path');
+const fs = require('fs');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 require('dotenv').config();
 process.env.TZ = process.env.APP_TIMEZONE || 'Asia/Ho_Chi_Minh';
 
@@ -41,9 +44,6 @@ app.use('/api/services', serviceRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api', customerFeatureRoutes);
 app.use('/api/customer-features', customerFeatureRoutes);
-
-const path = require('path');
-const fs = require('fs');
 
 const frontendDir = path.join(__dirname, '../../frontend');
 
