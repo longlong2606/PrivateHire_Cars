@@ -1627,6 +1627,9 @@
     let staffUser = null;
 
     async function handleStaffLogout() {
+      if (window.performGlobalLogout) {
+        return window.performGlobalLogout('login.html');
+      }
       try {
         const token = localStorage.getItem('sessionToken');
         if (token) {
@@ -1638,7 +1641,7 @@
       } catch (_) {}
       localStorage.removeItem('sessionToken');
       localStorage.removeItem('currentUser');
-      window.location.href = "login.html";
+      window.location.replace("login.html");
     }
 
     // Authenticated fetch wrapper for Staff API
@@ -1676,10 +1679,7 @@
       const adminEmails = ['longhvn2006@gmail.com', 'nguyennhanduc20345@gmail.com', 'staff@privatehirecars.com'];
 
       if (!cur || !token) {
-        const banner = document.getElementById('staff-auth-banner');
-        if (banner) banner.style.display = 'flex';
-        alert("Staff Portal Access Denied: Please sign in with an authorized Staff or Administrator account.");
-        window.location.href = "login.html?redirect=staff.html";
+        window.location.replace("login.html?redirect=staff.html");
         return;
       }
 
@@ -1694,12 +1694,11 @@
           if (userElem) userElem.textContent = staffUser.name;
         } else {
           // User role is USER or CUSTOMER -> Deny access & redirect to booking
-          alert("Access Denied: The Staff Portal is reserved for Administrators and Staff members only. Your account does not have staff privileges.");
-          window.location.href = "booking.html";
+          window.location.replace("booking.html");
           return;
         }
       } catch (_) {
-        window.location.href = "login.html?redirect=staff.html";
+        window.location.replace("login.html?redirect=staff.html");
         return;
       }
 

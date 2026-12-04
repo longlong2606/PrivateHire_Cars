@@ -517,7 +517,7 @@
       const saved = localStorage.getItem('currentUser');
       const token = localStorage.getItem('sessionToken');
       if (!saved || !token) {
-        window.location.href = "login.html";
+        window.location.replace("login.html");
         return;
       }
       try {
@@ -526,15 +526,18 @@
         if (window.initUserProfileDropdown) window.initUserProfileDropdown();
         fetchNotifications();
       } catch (_) {
-        window.location.href = "login.html";
+        window.location.replace("login.html");
       }
       lucide.createIcons();
     });
 
     function handleLogout() {
+      if (window.performGlobalLogout) {
+        return window.performGlobalLogout('login.html');
+      }
       localStorage.removeItem('currentUser');
       localStorage.removeItem('sessionToken');
-      window.location.href = "login.html";
+      window.location.replace("login.html");
     }
 
     function escapeHtml(str) {

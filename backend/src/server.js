@@ -28,6 +28,21 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+function setNoStoreHeaders(res) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+}
+
+// Disable caching on HTML pages & auth API responses so browser Back cannot restore stale sessions
+app.use((req, res, next) => {
+  const reqPath = (req.path || '').toLowerCase();
+  if (reqPath === '/' || reqPath.endsWith('.html')) {
+    setNoStoreHeaders(res);
+  }
+  next();
+});
+
 // Request logger
 app.use((req, res, next) => {
   console.log(`[${new Date().toLocaleTimeString()}] ${req.method} ${req.url}`);
@@ -37,7 +52,10 @@ app.use((req, res, next) => {
 // Routes
 app.use('/api/health', healthRoutes);
 app.use('/api/accounts', accountRoutes);
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', (req, res, next) => {
+  setNoStoreHeaders(res);
+  next();
+}, authRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/services', serviceRoutes);
@@ -48,7 +66,13 @@ app.use('/api/customer-features', customerFeatureRoutes);
 const frontendDir = path.join(__dirname, '../../frontend');
 
 // Serve static frontend files (HTML, CSS, JS, images, icons)
-app.use(express.static(frontendDir));
+app.use(express.static(frontendDir, {
+  setHeaders: (res, filePath) => {
+    if (filePath && filePath.toLowerCase().endsWith('.html')) {
+      setNoStoreHeaders(res);
+    }
+  },
+}));
 
 // API Root Route
 app.get('/api', (req, res) => {
@@ -101,6 +125,7 @@ app.get('/api', (req, res) => {
 
 // Root route - serve index.html (Register page)
 app.get('/', (req, res) => {
+  setNoStoreHeaders(res);
   res.sendFile(path.join(frontendDir, 'index.html'));
 });
 
@@ -111,8 +136,12 @@ app.get('*', (req, res, next) => {
   }
   const requestedFile = path.join(frontendDir, req.path);
   if (fs.existsSync(requestedFile) && fs.statSync(requestedFile).isFile()) {
+    if (requestedFile.toLowerCase().endsWith('.html')) {
+      setNoStoreHeaders(res);
+    }
     return res.sendFile(requestedFile);
   }
+  setNoStoreHeaders(res);
   res.sendFile(path.join(frontendDir, 'index.html'));
 });
 

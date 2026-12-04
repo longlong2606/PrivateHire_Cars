@@ -1116,6 +1116,9 @@
 
     async function handleAuthAction() {
       if (currentUser) {
+        if (window.performGlobalLogout) {
+          return window.performGlobalLogout('login.html');
+        }
         const token = localStorage.getItem('sessionToken');
         if (token) {
           try {
@@ -1128,7 +1131,7 @@
         localStorage.removeItem('currentUser');
         localStorage.removeItem('sessionToken');
         triggerToast("Signed out successfully.");
-        setTimeout(() => { window.location.href = "login.html"; }, 600);
+        setTimeout(() => { window.location.replace("login.html"); }, 300);
       } else {
         window.location.href = "login.html";
       }

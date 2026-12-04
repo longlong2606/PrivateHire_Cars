@@ -178,7 +178,9 @@
           authLink.href = 'javascript:void(0)';
           authLink.onclick = function (e) {
             e.preventDefault();
-            if (typeof window.logout === 'function') window.logout();
+            if (typeof window.performGlobalLogout === 'function') window.performGlobalLogout('login.html');
+            else if (typeof window.handleStaffLogout === 'function') window.handleStaffLogout();
+            else if (typeof window.logout === 'function') window.logout();
             else if (typeof window.handleUserProfileLogout === 'function') window.handleUserProfileLogout();
             else if (typeof window.handleAuthAction === 'function') window.handleAuthAction();
           };
@@ -265,13 +267,258 @@
       .replace(/'/g, '&#39;');
   }
 
-  window.handleUserProfileLogout = function () {
+  function getApiBase() {
+    if (window.location.protocol === 'file:') return 'http://localhost:5000';
+    if (window.location.port === '5173' || window.location.port === '5000' || !window.location.port) return '';
+    return 'http://' + (window.location.hostname || 'localhost') + ':5000';
+  }
+
+  function clearVisibleAuthUI() {
     try {
+      var userDisplay = document.getElementById('user-display');
+      if (userDisplay) {
+        userDisplay.style.display = 'none';
+        userDisplay.classList.remove('active');
+      }
+      var dd = document.getElementById('user-profile-dropdown');
+      if (dd) dd.classList.remove('open');
+      if (typeof window.syncSidebarUserInfo === 'function') window.syncSidebarUserInfo();
+      if (typeof window.syncHeroCTA === 'function') window.syncHeroCTA();
+      if (typeof window.updateStaffPortalAccess === 'function') window.updateStaffPortalAccess();
+    } catch (_) {}
+  }
+
+  // Global Logout: revoke session in backend, clear localStorage & UI, replace history entry
+  window.performGlobalLogout = async function (redirectUrl) {
+    if (window._isLoggingOut) return;
+    window._isLoggingOut = true;
+
+    var targetUrl = redirectUrl || 'login.html';
+    var token = null;
+    try {
+      token = localStorage.getItem('sessionToken');
       localStorage.removeItem('currentUser');
       localStorage.removeItem('sessionToken');
+      sessionStorage.setItem('phc_logged_out', '1');
     } catch (_) {}
-    window.location.href = 'login.html';
+
+    clearVisibleAuthUI();
+
+    if (token) {
+      try {
+        var logoutPromise = fetch(getApiBase() + '/api/auth/logout', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + token },
+          keepalive: true
+        });
+        await Promise.race([
+          logoutPromise,
+          new Promise(function (resolve) { setTimeout(resolve, 800); })
+        ]);
+      } catch (_) {}
+    }
+
+    window.location.replace(targetUrl);
   };
+
+  window.handleUserProfileLogout = function () {
+    return window.performGlobalLogout('login.html');
+  };
+
+  // Anti-Back-After-Logout Guard & Live Session Verification
+  var protectedCustomerPages = ['my-bookings.html', 'offers.html', 'notifications.html', 'profile.html'];
+  var protectedStaffPages = ['staff.html', 'staff-portal.html'];
+  var hybridPages = ['home.html', 'index.html', 'booking.html', 'enquiries.html'];
+  var authPages = ['login.html', 'register.html'];
+  var staffAllowedEmails = [
+    'longhvn2006@gmail.com',
+    'nguyennhanduc20345@gmail.com',
+    'staff@privatehirecars.com',
+    'staff@privatehirecars.co.uk'
+  ];
+  var _lastSessionVerifyAt = 0;
+  var _sessionVerifyInFlight = false;
+
+  function getCurrentPageName() {
+    var path = (window.location.pathname || '').split('/').pop().toLowerCase();
+    return path || 'index.html';
+  }
+
+  function isStaffAccount(user) {
+    if (!user) return false;
+    var role = (user.role || '').toUpperCase().trim();
+    var email = (user.email || '').toLowerCase().trim();
+    return role === 'STAFF' || role === 'ADMIN' || staffAllowedEmails.indexOf(email) !== -1;
+  }
+
+  function hasStaleAuthDOM() {
+    try {
+      var userDisplay = document.getElementById('user-display');
+      if (userDisplay) {
+        var inlineDisplay = userDisplay.style.display;
+        var compDisplay = window.getComputedStyle ? window.getComputedStyle(userDisplay).display : inlineDisplay;
+        if (compDisplay && compDisplay !== 'none') return true;
+      }
+      var sidebarName = document.getElementById('sidebar-customer-name');
+      if (sidebarName && sidebarName.textContent && sidebarName.textContent.trim() !== 'Guest Visitor') {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function resetLoginButtonIfRestored() {
+    try {
+      var btn = document.getElementById('btn-submit-login');
+      if (btn && (btn.disabled || /LOGIN SUCCESSFUL|VERIFYING/i.test(btn.textContent || ''))) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>LOG IN</span>';
+      }
+      var pw = document.getElementById('f-login-password');
+      if (pw && pw.value) pw.value = '';
+    } catch (_) {}
+  }
+
+  async function verifyBackendSession(page, isProtected, isStaffProtected, force) {
+    if (_sessionVerifyInFlight) return;
+    var now = Date.now();
+    if (!force && now - _lastSessionVerifyAt < 1500) return;
+
+    var token = null;
+    try {
+      token = localStorage.getItem('sessionToken');
+    } catch (_) {}
+    if (!token) return;
+
+    _sessionVerifyInFlight = true;
+    _lastSessionVerifyAt = now;
+    try {
+      var res = await fetch(getApiBase() + '/api/auth/session', {
+        method: 'GET',
+        headers: { 'Authorization': 'Bearer ' + token },
+        cache: 'no-store'
+      });
+
+      if (res.status === 401) {
+        try {
+          localStorage.removeItem('currentUser');
+          localStorage.removeItem('sessionToken');
+        } catch (_) {}
+        if (isProtected || isStaffProtected) {
+          document.documentElement.style.visibility = 'hidden';
+          var redir = isStaffProtected ? ('login.html?redirect=' + encodeURIComponent(page)) : 'login.html';
+          window.location.replace(redir);
+        } else if (hybridPages.indexOf(page) !== -1) {
+          clearVisibleAuthUI();
+          window.location.reload();
+        }
+      }
+    } catch (_) {
+      // Do not sign out on transient network/offline errors
+    } finally {
+      _sessionVerifyInFlight = false;
+    }
+  }
+
+  window.enforceAuthGuard = function (options) {
+    options = options || {};
+    var page = getCurrentPageName();
+    var isProtectedCustomer = protectedCustomerPages.indexOf(page) !== -1;
+    var isProtectedStaff = protectedStaffPages.indexOf(page) !== -1;
+    var isHybrid = hybridPages.indexOf(page) !== -1;
+    var isAuthPage = authPages.indexOf(page) !== -1;
+    var fromHistory = !!options.fromHistory;
+
+    var token = null;
+    var saved = null;
+    try {
+      token = localStorage.getItem('sessionToken');
+      saved = localStorage.getItem('currentUser');
+    } catch (_) {}
+
+    var hasLocalAuth = !!(token && saved);
+
+    if (isAuthPage && fromHistory) {
+      resetLoginButtonIfRestored();
+      return true;
+    }
+
+    if (isProtectedCustomer || isProtectedStaff) {
+      if (!hasLocalAuth) {
+        document.documentElement.style.visibility = 'hidden';
+        var loginUrl = isProtectedStaff ? ('login.html?redirect=' + encodeURIComponent(page)) : 'login.html';
+        window.location.replace(loginUrl);
+        return false;
+      }
+
+      var parsedUser = null;
+      try {
+        parsedUser = JSON.parse(saved);
+      } catch (_) {}
+      if (!parsedUser) {
+        try {
+          localStorage.removeItem('currentUser');
+          localStorage.removeItem('sessionToken');
+        } catch (_) {}
+        document.documentElement.style.visibility = 'hidden';
+        window.location.replace('login.html');
+        return false;
+      }
+
+      if (isProtectedStaff && !isStaffAccount(parsedUser)) {
+        document.documentElement.style.visibility = 'hidden';
+        window.location.replace('booking.html');
+        return false;
+      }
+
+      verifyBackendSession(page, isProtectedCustomer, isProtectedStaff, fromHistory);
+      return true;
+    }
+
+    if (isHybrid) {
+      if (!hasLocalAuth) {
+        if (fromHistory && (options.persisted || hasStaleAuthDOM())) {
+          clearVisibleAuthUI();
+          window.location.reload();
+          return false;
+        }
+      } else {
+        verifyBackendSession(page, false, false, fromHistory);
+      }
+    }
+
+    return true;
+  };
+
+  // Run synchronous guard immediately in <head> before rendering protected pages
+  window.enforceAuthGuard({ fromHistory: false });
+
+  // Re-verify on Back/Forward navigation (including bfcache restore) & cross-tab logout
+  window.addEventListener('pageshow', function (e) {
+    var navEntries = (window.performance && typeof window.performance.getEntriesByType === 'function')
+      ? window.performance.getEntriesByType('navigation')
+      : [];
+    var isBackForward = !!(e.persisted || (navEntries && navEntries[0] && navEntries[0].type === 'back_forward'));
+    if (isBackForward) {
+      window.enforceAuthGuard({ fromHistory: true, persisted: !!e.persisted });
+    }
+  });
+
+  window.addEventListener('storage', function (e) {
+    if (!e || !e.key || e.key === 'sessionToken' || e.key === 'currentUser') {
+      window.enforceAuthGuard({ fromHistory: true, persisted: false });
+    }
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      var token = null;
+      try { token = localStorage.getItem('sessionToken'); } catch (_) {}
+      if (!token) {
+        window.enforceAuthGuard({ fromHistory: true, persisted: false });
+      }
+    }
+  });
 
   window.initUserProfileDropdown = function () {
     // Permanently hide or remove obsolete standalone profile buttons

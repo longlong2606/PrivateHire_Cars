@@ -827,6 +827,7 @@
         }
 
         // Login verified & session token issued
+        try { sessionStorage.removeItem('phc_logged_out'); } catch (_) {}
         if (data.sessionToken) {
           localStorage.setItem('sessionToken', data.sessionToken);
         }
@@ -840,15 +841,18 @@
 
         submitBtn.innerHTML = `<span>LOGIN SUCCESSFUL ✓</span>`;
         setTimeout(() => {
-          const adminEmails = ['longhvn2006@gmail.com', 'nguyennhanduc20345@gmail.com', 'staff@privatehirecars.com'];
+          const adminEmails = ['longhvn2006@gmail.com', 'nguyennhanduc20345@gmail.com', 'staff@privatehirecars.com', 'staff@privatehirecars.co.uk'];
           const uEmail = data.user && data.user.email ? data.user.email.toLowerCase() : '';
           const uRole = data.user && data.user.role ? data.user.role.toUpperCase() : '';
+          const params = new URLSearchParams(window.location.search);
+          const redirectTarget = params.get('redirect');
+          const safeRedirect = redirectTarget && /^[a-z0-9_-]+\.html$/i.test(redirectTarget) ? redirectTarget : null;
           if (uRole === 'STAFF' || uRole === 'ADMIN' || adminEmails.includes(uEmail)) {
-            window.location.href = "staff.html";
+            window.location.replace(safeRedirect || "staff.html");
           } else {
-            window.location.href = "booking.html";
+            window.location.replace("booking.html");
           }
-        }, 1000);
+        }, 700);
 
       } catch (err) {
         console.error('Login error:', err);

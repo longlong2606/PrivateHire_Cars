@@ -1038,8 +1038,8 @@
           }
         }
         setTimeout(() => {
-          window.location.href = "login.html";
-        }, 1200);
+          window.location.replace("login.html");
+        }, 400);
         return;
       }
       try {
@@ -1050,7 +1050,7 @@
         if (userNameText) userNameText.textContent = currentUser.name || 'Customer';
         if (window.initUserProfileDropdown) window.initUserProfileDropdown();
       } catch (_) {
-        window.location.href = "login.html";
+        window.location.replace("login.html");
         return;
       }
       fetchMyBookings();
@@ -1063,6 +1063,9 @@
     }
 
     async function handleAuthAction() {
+      if (window.performGlobalLogout) {
+        return window.performGlobalLogout('login.html');
+      }
       const token = localStorage.getItem('sessionToken');
       if (token) {
         try {
@@ -1074,7 +1077,7 @@
       }
       localStorage.removeItem('currentUser');
       localStorage.removeItem('sessionToken');
-      window.location.href = "login.html";
+      window.location.replace("login.html");
     }
 
     async function fetchMyBookings() {

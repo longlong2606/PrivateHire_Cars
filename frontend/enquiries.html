@@ -523,7 +523,8 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       const saved = localStorage.getItem('currentUser');
-      if (saved) {
+      const token = localStorage.getItem('sessionToken');
+      if (saved && token) {
         try {
           currentUser = JSON.parse(saved);
           document.getElementById('user-display').style.display = 'inline-flex';
@@ -540,9 +541,12 @@
 
     function handleAuthAction() {
       if (currentUser) {
+        if (window.performGlobalLogout) {
+          return window.performGlobalLogout('login.html');
+        }
         localStorage.removeItem('currentUser');
         localStorage.removeItem('sessionToken');
-        window.location.href = "login.html";
+        window.location.replace("login.html");
       } else {
         window.location.href = "login.html";
       }

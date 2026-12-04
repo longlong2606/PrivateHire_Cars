@@ -629,9 +629,9 @@
         <i data-lucide="globe" style="width: 14px; height: 14px;"></i>
         <span>Customer Web Portal</span>
       </a>
-      <button type="button" onclick="autoLoginStaff(true)" class="sidebar-link" style="border:none; background:transparent; width:100%; text-align:left; cursor:pointer;" title="Re-authenticate session">
-        <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i>
-        <span>Refresh Staff Auth</span>
+      <button type="button" onclick="handleStaffLogout()" class="sidebar-link" style="border:none; background:transparent; width:100%; text-align:left; cursor:pointer; color:#F87171;" title="Sign Out">
+        <i data-lucide="log-out" style="width: 14px; height: 14px;"></i>
+        <span>Sign Out</span>
       </button>
     </div>
   </aside>
@@ -675,8 +675,8 @@
           <i data-lucide="shield-alert" style="width: 20px; height: 20px; color: #F57F17;"></i>
           <span style="font-size: 13.5px; color: #3E2723;"><strong>Staff Session Required:</strong> To query protected bookings and dispatch data, please authenticate with Call Centre credentials.</span>
         </div>
-        <button onclick="autoLoginStaff(true)" class="btn-action btn-primary" style="font-size: 12px; white-space: nowrap;">
-          <i data-lucide="key" style="width: 14px; height: 14px;"></i> 1-Click Dispatcher Sign-In
+        <button onclick="window.location.replace('login.html?redirect=staff-portal.html')" class="btn-action btn-primary" style="font-size: 12px; white-space: nowrap;">
+          <i data-lucide="key" style="width: 14px; height: 14px;"></i> Sign In as Staff
         </button>
       </div>
 
@@ -1365,31 +1365,22 @@
 
     let staffUser = null;
 
-    // Staff Auto Login Gate
-    async function autoLoginStaff(showNotice = false) {
-      try {
-        const res = await fetch(`${API_BASE}/api/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: 'staff@privatehirecars.com', password: 'Staff123!' })
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          localStorage.setItem('sessionToken', data.sessionToken);
-          localStorage.setItem('currentUser', JSON.stringify(data.user));
-          staffUser = data.user;
-          const userElem = document.getElementById('staff-user-name');
-          if (userElem) userElem.textContent = data.user.name;
-          const banner = document.getElementById('staff-auth-banner');
-          if (banner) banner.style.display = 'none';
-          if (showNotice) triggerToast("Signed in as Call Centre Dispatcher!");
-          refreshAllStaffData();
-          return true;
-        }
-      } catch (err) {
-        console.error("Staff auto login error:", err);
+    async function handleStaffLogout() {
+      if (window.performGlobalLogout) {
+        return window.performGlobalLogout('login.html');
       }
-      return false;
+      try {
+        const token = localStorage.getItem('sessionToken');
+        if (token) {
+          await fetch(`${API_BASE}/api/auth/logout`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+        }
+      } catch (_) {}
+      localStorage.removeItem('sessionToken');
+      localStorage.removeItem('currentUser');
+      window.location.replace("login.html");
     }
 
     // Authenticated fetch wrapper for Staff API
@@ -1404,16 +1395,10 @@
       }
 
       let res = await fetch(url, { ...options, headers });
-      if (res.status === 401) {
-        const ok = await autoLoginStaff(false);
-        if (ok) {
-          token = localStorage.getItem('sessionToken');
-          headers['Authorization'] = `Bearer ${token}`;
-          res = await fetch(url, { ...options, headers });
-        } else {
-          const banner = document.getElementById('staff-auth-banner');
-          if (banner) banner.style.display = 'flex';
-        }
+      if (res.status === 401 || res.status === 403) {
+        const banner = document.getElementById('staff-auth-banner');
+        if (banner) banner.style.display = 'flex';
+        triggerToast("Staff session expired or unauthorized. Please sign in.", "error");
       }
       return res;
     }
@@ -1429,29 +1414,31 @@
 
     window.addEventListener('DOMContentLoaded', async () => {
       const cur = localStorage.getItem('currentUser');
-      const adminEmails = ['longhvn2006@gmail.com', 'nguyennhanduc20345@gmail.com', 'staff@privatehirecars.com'];
+      const token = localStorage.getItem('sessionToken');
+      const adminEmails = ['longhvn2006@gmail.com', 'nguyennhanduc20345@gmail.com', 'staff@privatehirecars.com', 'staff@privatehirecars.co.uk'];
 
-      if (cur) {
-        try {
-          const parsed = JSON.parse(cur);
-          const role = (parsed && parsed.role ? parsed.role.toUpperCase() : '');
-          const email = (parsed && parsed.email ? parsed.email.toLowerCase() : '');
+      if (!cur || !token) {
+        window.location.replace("login.html?redirect=staff-portal.html");
+        return;
+      }
 
-          if (role === 'STAFF' || role === 'ADMIN' || adminEmails.includes(email)) {
-            staffUser = parsed;
-            const userElem = document.getElementById('staff-user-name');
-            if (userElem) userElem.textContent = staffUser.name;
-          } else {
-            // User role is USER or CUSTOMER -> Deny access & redirect to booking
-            alert("Access Denied: The Staff Portal is reserved for Administrators and Staff members only.");
-            window.location.href = "booking.html";
-            return;
-          }
-        } catch (_) {
-          await autoLoginStaff(false);
+      try {
+        const parsed = JSON.parse(cur);
+        const role = (parsed && parsed.role ? parsed.role.toUpperCase() : '');
+        const email = (parsed && parsed.email ? parsed.email.toLowerCase() : '');
+
+        if (role === 'STAFF' || role === 'ADMIN' || adminEmails.includes(email)) {
+          staffUser = parsed;
+          const userElem = document.getElementById('staff-user-name');
+          if (userElem) userElem.textContent = staffUser.name;
+        } else {
+          // User role is USER or CUSTOMER -> Deny access & redirect to booking
+          window.location.replace("booking.html");
+          return;
         }
-      } else {
-        await autoLoginStaff(false);
+      } catch (_) {
+        window.location.replace("login.html?redirect=staff-portal.html");
+        return;
       }
 
       refreshAllStaffData();

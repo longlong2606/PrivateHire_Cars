@@ -1963,17 +1963,25 @@
   <script>
     function handleAuthAction() {
       const savedUser = localStorage.getItem('currentUser');
-      if (savedUser) {
+      const token = localStorage.getItem('sessionToken');
+      if (savedUser && token) {
+        if (window.performGlobalLogout) {
+          return window.performGlobalLogout('login.html');
+        }
         localStorage.removeItem('currentUser');
         localStorage.removeItem('sessionToken');
-        if (typeof triggerToast === 'function') triggerToast("Signed out successfully.");
-        window.location.reload();
+        window.location.replace("login.html");
       } else {
         window.location.href = "login.html";
       }
     }
     function handleLogout() {
-      handleAuthAction();
+      if (window.performGlobalLogout) {
+        return window.performGlobalLogout('login.html');
+      }
+      localStorage.removeItem('currentUser');
+      localStorage.removeItem('sessionToken');
+      window.location.replace("login.html");
     }
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -2124,9 +2132,12 @@
     }
 
     function handleLogout() {
+      if (window.performGlobalLogout) {
+        return window.performGlobalLogout('login.html');
+      }
       localStorage.removeItem('currentUser');
       localStorage.removeItem('sessionToken');
-      window.location.reload();
+      window.location.replace("login.html");
     }
   </script>
 </body>
