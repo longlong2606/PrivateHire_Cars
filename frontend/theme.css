@@ -780,15 +780,28 @@ html:not([data-theme="dark"]) .nav-link.active {
 .app-header #btn-auth-action,
 .theme-toggle-btn,
 .main-topbar .staff-portal-btn,
-.top-header .staff-portal-btn,
-.app-header .staff-portal-btn,
 .user-pill {
   border-radius: 8px !important;
   height: 36px !important;
-  display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
   box-sizing: border-box !important;
+}
+
+.top-header .theme-toggle-btn,
+.app-header .theme-toggle-btn,
+.top-header .btn-outline-sm,
+.app-header .btn-outline-sm,
+.top-header .nav-btn,
+.app-header .nav-btn,
+.top-header #btn-logout,
+.app-header #btn-logout,
+.top-header #btn-login,
+.app-header #btn-login,
+.top-header #btn-auth-action,
+.app-header #btn-auth-action,
+.theme-toggle-btn {
+  display: inline-flex !important;
 }
 
 @media (max-width: 1080px) {
@@ -977,138 +990,11 @@ html:not([data-theme="dark"]) .nav-link.active {
   display: block !important;
 }
 
-/* Global Mobile Overflow Safety */
+/* Global Overflow Safety (clip preserves position: sticky) */
 html,
 body {
   overflow-x: clip;
   max-width: 100%;
-}
-
-@media (max-width: 992px) {
-  body,
-  body.has-sidebar-layout {
-    flex-direction: column !important;
-  }
-
-  .app-main {
-    width: 100% !important;
-    min-width: 0 !important;
-    overflow-x: clip;
-  }
-
-  .mobile-sidebar-toggle-btn {
-    display: inline-flex !important;
-  }
-
-  .mobile-sidebar-close-btn {
-    display: inline-flex !important;
-  }
-
-  /* Unified Slide-out Off-Canvas Executive Sidebar (Customer & Staff) */
-  .app-sidebar,
-  body.has-sidebar-layout .app-sidebar {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    bottom: 0 !important;
-    width: 280px !important;
-    max-width: 85vw !important;
-    min-width: 0 !important;
-    height: 100vh !important;
-    height: 100dvh !important;
-    z-index: 1000 !important;
-    transform: translateX(-100%) !important;
-    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5) !important;
-  }
-
-  .app-sidebar.sidebar-open,
-  body.has-sidebar-layout .app-sidebar.sidebar-open {
-    transform: translateX(0) !important;
-    left: 0 !important;
-  }
-
-  .main-topbar {
-    padding: 10px 14px !important;
-    gap: 8px !important;
-    flex-wrap: wrap !important;
-  }
-
-  .topbar-left {
-    flex: 1 1 auto;
-    min-width: 0;
-    gap: 10px !important;
-  }
-
-  .topbar-left > div {
-    min-width: 0;
-    flex: 1;
-  }
-
-  .topbar-title {
-    font-size: 15px !important;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .topbar-breadcrumb {
-    font-size: 10.5px !important;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .topbar-right {
-    gap: 6px !important;
-    flex-wrap: wrap !important;
-    justify-content: flex-end;
-    max-width: 100%;
-  }
-
-  .topbar-right .btn-action,
-  .topbar-right .btn-topbar-auth,
-  .topbar-right .theme-toggle-btn {
-    padding: 5px 9px !important;
-    font-size: 11.5px !important;
-  }
-
-  .status-pill {
-    padding: 3px 8px !important;
-    font-size: 11px !important;
-  }
-
-  .main-body-container {
-    padding: 14px 14px 40px 14px !important;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
-  /* Preserve full-bleed hero sections on Home & Index */
-  .main-body-container[style*="padding: 0"] {
-    padding: 0 !important;
-  }
-
-  .card-panel {
-    padding: 16px !important;
-    border-radius: var(--radius-md, 10px) !important;
-  }
-
-  .panel-title {
-    font-size: 16px !important;
-  }
-
-  .booking-grid {
-    grid-template-columns: 1fr !important;
-    gap: 18px !important;
-  }
-
-  .fare-summary-box,
-  .fare-sticky-card {
-    position: static !important;
-    top: auto !important;
-  }
 }
 
 /* ===================================================================
@@ -1937,9 +1823,14 @@ body.has-sidebar-layout {
   flex-direction: row !important;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   margin: 0;
   padding: 0;
+}
+
+.app-sidebar,
+body.has-sidebar-layout .app-sidebar {
+  box-sizing: border-box;
 }
 
 body.has-sidebar-layout .app-sidebar {
@@ -2172,12 +2063,23 @@ body.has-sidebar-layout .app-sidebar {
   box-shadow: none !important;
   color: #A9C2B5 !important;
   height: auto !important;
-  display: flex !important;
   width: 100% !important;
   padding: 6px 8px !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   border-radius: var(--radius-sm, 6px) !important;
+}
+
+:root:not([data-user-role="ADMIN"]):not([data-user-role="STAFF"]) .app-sidebar .sidebar-footer .staff-portal-btn,
+body:not([data-user-role="ADMIN"]):not([data-user-role="STAFF"]) .app-sidebar .sidebar-footer .staff-portal-btn {
+  display: none !important;
+}
+
+:root[data-user-role="ADMIN"] .app-sidebar .sidebar-footer .staff-portal-btn,
+:root[data-user-role="STAFF"] .app-sidebar .sidebar-footer .staff-portal-btn,
+body[data-user-role="ADMIN"] .app-sidebar .sidebar-footer .staff-portal-btn,
+body[data-user-role="STAFF"] .app-sidebar .sidebar-footer .staff-portal-btn {
+  display: flex !important;
 }
 
 .sidebar-link.staff-portal-btn:hover,
@@ -2211,12 +2113,14 @@ body.has-sidebar-layout .app-sidebar {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
 
 .main-topbar {
   background: var(--bg-surface, #FFFFFF);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 16px 32px;
+  padding: 14px 28px;
   position: sticky;
   top: 0;
   z-index: 90;
@@ -2224,6 +2128,8 @@ body.has-sidebar-layout .app-sidebar {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .mobile-sidebar-toggle-btn {
@@ -2236,17 +2142,23 @@ body.has-sidebar-layout .app-sidebar {
   cursor: pointer;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .topbar-left {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .topbar-breadcrumb {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-title {
@@ -2255,18 +2167,45 @@ body.has-sidebar-layout .app-sidebar {
   font-weight: 700;
   color: var(--text-main);
   margin-top: 2px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.main-topbar .btn-action,
+.main-topbar .theme-toggle-btn,
+.main-topbar .user-pill {
+  height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .main-body-container {
-  padding: 24px 32px 60px 32px;
+  padding: 24px 28px 60px 28px;
   width: 100%;
   flex: 1;
+  box-sizing: border-box;
+}
+
+body.has-sidebar-layout .main-body-container[style*="padding: 0"] {
+  padding: 0 !important;
+}
+
+body.has-sidebar-layout .main-body-container > .main-layout,
+body.has-sidebar-layout .main-body-container .main-layout {
+  margin: 0 auto;
+  padding: 0;
+  width: 100%;
 }
 
 [data-theme="dark"] .main-topbar {
@@ -2301,6 +2240,172 @@ body.has-sidebar-layout .app-sidebar {
 }
 .sidebar-backdrop.active {
   display: block !important;
+}
+
+/* Sidebar-Aware Laptop & Tablet Breakpoints (in strict descending order) */
+@media (max-width: 1320px) {
+  body.has-sidebar-layout .services-grid,
+  body.has-sidebar-layout .fleet-grid,
+  body.has-sidebar-layout .advantages-grid,
+  body.has-sidebar-layout .reviews-grid,
+  body.has-sidebar-layout .process-steps-grid,
+  body.has-sidebar-layout .footer-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 20px !important;
+  }
+}
+
+@media (max-width: 1200px) {
+  body.has-sidebar-layout .app-sidebar {
+    width: 240px;
+    min-width: 240px;
+  }
+  body.has-sidebar-layout .hero-grid,
+  body.has-sidebar-layout .booking-grid,
+  body.has-sidebar-layout .responsive-grid-2col {
+    grid-template-columns: 1fr !important;
+    gap: 20px !important;
+  }
+  body.has-sidebar-layout .fare-summary-box,
+  body.has-sidebar-layout .fare-sticky-card {
+    position: static !important;
+    top: auto !important;
+  }
+  body.has-sidebar-layout .booking-details-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 14px !important;
+  }
+}
+
+/* Unified Tablet & Mobile Off-Canvas Layout (overrides desktop sidebar rules above) */
+@media (max-width: 992px) {
+  body,
+  body.has-sidebar-layout {
+    flex-direction: column !important;
+  }
+
+  .app-main {
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: clip;
+  }
+
+  .mobile-sidebar-toggle-btn {
+    display: inline-flex !important;
+  }
+
+  .mobile-sidebar-close-btn {
+    display: inline-flex !important;
+  }
+
+  /* Unified Slide-out Off-Canvas Executive Sidebar (Customer & Staff) */
+  .app-sidebar,
+  body.has-sidebar-layout .app-sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 280px !important;
+    max-width: 85vw !important;
+    min-width: 0 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    z-index: 1000 !important;
+    transform: translateX(-100%) !important;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5) !important;
+  }
+
+  .app-sidebar.sidebar-open,
+  body.has-sidebar-layout .app-sidebar.sidebar-open {
+    transform: translateX(0) !important;
+    left: 0 !important;
+  }
+
+  .main-topbar {
+    padding: 10px 14px !important;
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+  }
+
+  .topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .topbar-title {
+    font-size: 15.5px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-breadcrumb {
+    font-size: 10.5px !important;
+  }
+
+  .topbar-right {
+    gap: 6px !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+
+  .main-topbar .btn-action,
+  .main-topbar .theme-toggle-btn,
+  .main-topbar .user-pill,
+  .topbar-right .btn-action,
+  .topbar-right .btn-topbar-auth,
+  .topbar-right .theme-toggle-btn {
+    height: 32px !important;
+    padding: 4px 9px !important;
+    font-size: 11.5px !important;
+  }
+
+  .status-pill {
+    padding: 3px 8px !important;
+    font-size: 11px !important;
+  }
+
+  .main-body-container {
+    padding: 16px 14px 40px 14px !important;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  body.has-sidebar-layout .main-body-container > .main-layout,
+  body.has-sidebar-layout .main-body-container .main-layout {
+    margin: 0 auto !important;
+    padding: 0 !important;
+  }
+
+  /* Preserve full-bleed hero sections on Home & Index */
+  .main-body-container[style*="padding: 0"],
+  body.has-sidebar-layout .main-body-container[style*="padding: 0"] {
+    padding: 0 !important;
+  }
+
+  .card-panel {
+    padding: 16px !important;
+    border-radius: var(--radius-md, 10px) !important;
+  }
+
+  .panel-title {
+    font-size: 16px !important;
+  }
+
+  .booking-grid,
+  body.has-sidebar-layout .booking-grid {
+    grid-template-columns: 1fr !important;
+    gap: 18px !important;
+  }
+
+  .fare-summary-box,
+  .fare-sticky-card {
+    position: static !important;
+    top: auto !important;
+  }
 }
 
 /* Comprehensive Mobile Layout Fixes across Customer, Staff & Auth Pages */
@@ -2554,7 +2659,8 @@ body.has-sidebar-layout .app-sidebar {
   .main-body-container {
     padding: 12px 10px 36px 10px !important;
   }
-  .main-body-container[style*="padding: 0"] {
+  .main-body-container[style*="padding: 0"],
+  body.has-sidebar-layout .main-body-container[style*="padding: 0"] {
     padding: 0 !important;
   }
 }

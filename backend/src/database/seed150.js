@@ -1,9 +1,6 @@
 /**
  * Seed 150 Executive Vehicles and 150 Licensed Chauffeurs into PostgreSQL
  */
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '../../.env') });
-const db = require('../config/db');
 
 const FIRST_NAMES = [
   'Arthur', 'Marcus', 'Elizabeth', 'James', 'Oliver', 'William', 'Thomas', 'George', 'Alexander', 'Henry',
@@ -88,27 +85,97 @@ function generateRegNumber(index) {
   return `${prefix}${year} ${l1}${l2}${l3}`;
 }
 
-async function runSeed() {
-  console.log('--- Bắt đầu kiểm tra và bổ sung cho đủ 150 Xe & 150 Tài xế ---');
+async function ensureDefaultFleet150(targetPool, { silent = false } = {}) {
+  if (!silent) {
+    console.log('--- Bắt đầu kiểm tra và bổ sung cho đủ 150 Xe & 150 Tài xế ---');
+  }
 
-  // Chờ kết nối
-  await new Promise(r => setTimeout(r, 2000));
+  // 1. Kiểm tra & bổ sung tài xế lên đủ 150 trước để gán đầy đủ driver_id cho xe
+  const dRes = await targetPool.query('SELECT COUNT(*)::int AS count FROM drivers');
+  const currentDCount = parseInt(dRes.rows[0].count, 10);
+  if (!silent) {
+    console.log(`Hiện tại có: ${currentDCount} tài xế trong cơ sở dữ liệu.`);
+  }
 
-  // 1. Kiểm tra xe hiện tại
-  const vRes = await db.query('SELECT COUNT(*) FROM vehicles');
-  let currentVCount = parseInt(vRes.rows[0].count, 10);
-  console.log(`Hiện tại có: ${currentVCount} xe trong cơ sở dữ liệu.`);
+  let addedDrivers = 0;
+  if (currentDCount < 150) {
+    const neededDrivers = 150 - currentDCount;
+    if (!silent) {
+      console.log(`Đang bổ sung thêm ${neededDrivers} tài xế để đạt đúng 150 tài xế...`);
+    }
 
+    const existingRows = (await targetPool.query('SELECT driver_code, reference_number FROM drivers')).rows;
+    const existingCodes = new Set(existingRows.map(r => r.driver_code));
+    const existingRefs = new Set(existingRows.map(r => r.reference_number));
+
+    const driverValues = [];
+    const driverPlaceholders = [];
+    let drvNumber = 4;
+
+    while (currentDCount + addedDrivers < 150) {
+      const padNum = String(drvNumber).padStart(3, '0');
+      const driverCode = `DRV-${padNum}`;
+      const referenceNumber = `TFL-PHD-${40000 + drvNumber}`;
+      drvNumber++;
+
+      if (existingCodes.has(driverCode) || existingRefs.has(referenceNumber)) continue;
+
+      const firstName = FIRST_NAMES[(drvNumber * 7) % FIRST_NAMES.length];
+      const lastName = LAST_NAMES[(drvNumber * 11) % LAST_NAMES.length];
+      const name = `${firstName} ${lastName}`;
+      const telephone = `+44 7700 900${String(100 + (drvNumber % 900)).padStart(3, '0')}`;
+      const status = (addedDrivers % 12 === 0) ? 'UNAVAILABLE' : 'ACTIVE';
+
+      const baseIdx = driverValues.length;
+      driverValues.push(driverCode, name, telephone, referenceNumber, status);
+      driverPlaceholders.push(`($${baseIdx + 1}, $${baseIdx + 2}, $${baseIdx + 3}, $${baseIdx + 4}, $${baseIdx + 5})`);
+
+      existingCodes.add(driverCode);
+      existingRefs.add(referenceNumber);
+      addedDrivers++;
+    }
+
+    if (driverPlaceholders.length > 0) {
+      await targetPool.query(
+        `INSERT INTO drivers (driver_code, name, telephone, reference_number, status)
+         VALUES ${driverPlaceholders.join(', ')}
+         ON CONFLICT DO NOTHING`,
+        driverValues
+      );
+      if (!silent) {
+        console.log(`✅ Đã thêm ${addedDrivers} tài xế mới thành công!`);
+      }
+    }
+  } else if (!silent) {
+    console.log(`✅ Đã đủ 150 tài xế (Hiện tại: ${currentDCount} tài xế).`);
+  }
+
+  // 2. Lấy danh sách driver ID theo thứ tự để gán cho các xe mặc định
+  const driverIdRows = (await targetPool.query('SELECT id FROM drivers ORDER BY id ASC')).rows;
+  const driverIds = driverIdRows.map(r => r.id);
+
+  // 3. Kiểm tra & bổ sung xe lên đủ 150
+  const vRes = await targetPool.query('SELECT COUNT(*)::int AS count FROM vehicles');
+  const currentVCount = parseInt(vRes.rows[0].count, 10);
+  if (!silent) {
+    console.log(`Hiện tại có: ${currentVCount} xe trong cơ sở dữ liệu.`);
+  }
+
+  let addedVehicles = 0;
   if (currentVCount < 150) {
     const neededVehicles = 150 - currentVCount;
-    console.log(`Đang bổ sung thêm ${neededVehicles} xe để đạt đúng 150 xe...`);
+    if (!silent) {
+      console.log(`Đang bổ sung thêm ${neededVehicles} xe để đạt đúng 150 xe...`);
+    }
 
     const existingRegs = new Set(
-      (await db.query('SELECT reg_number FROM vehicles')).rows.map(r => r.reg_number)
+      (await targetPool.query('SELECT reg_number FROM vehicles')).rows.map(r => r.reg_number)
     );
 
-    let addedVehicles = 0;
+    const vehicleValues = [];
+    const vehiclePlaceholders = [];
     let seedIdx = 10;
+
     while (currentVCount + addedVehicles < 150) {
       const reg = generateRegNumber(seedIdx);
       seedIdx++;
@@ -122,80 +189,76 @@ async function runSeed() {
         : SALOON_MODELS[addedVehicles % SALOON_MODELS.length];
       const colour = COLOURS[(addedVehicles + seedIdx) % COLOURS.length];
       const status = (addedVehicles % 15 === 0) ? 'UNAVAILABLE' : 'ACTIVE';
+      const driverId = driverIds.length > 0
+        ? driverIds[(currentVCount + addedVehicles) % driverIds.length]
+        : null;
 
-      await db.query(
-        `INSERT INTO vehicles (reg_number, make_model, colour, capacity, status)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (reg_number) DO NOTHING`,
-        [reg, makeModel, colour, capacity, status]
+      const baseIdx = vehicleValues.length;
+      vehicleValues.push(reg, makeModel, colour, capacity, status, driverId);
+      vehiclePlaceholders.push(
+        `($${baseIdx + 1}, $${baseIdx + 2}, $${baseIdx + 3}, $${baseIdx + 4}, $${baseIdx + 5}, $${baseIdx + 6})`
       );
 
       existingRegs.add(reg);
       addedVehicles++;
     }
-    console.log(`✅ Đã thêm ${addedVehicles} xe mới thành công!`);
-  } else {
+
+    if (vehiclePlaceholders.length > 0) {
+      await targetPool.query(
+        `INSERT INTO vehicles (reg_number, make_model, colour, capacity, status, driver_id)
+         VALUES ${vehiclePlaceholders.join(', ')}
+         ON CONFLICT (reg_number) DO NOTHING`,
+        vehicleValues
+      );
+      if (!silent) {
+        console.log(`✅ Đã thêm ${addedVehicles} xe mới thành công!`);
+      }
+    }
+  } else if (!silent) {
     console.log(`✅ Đã đủ 150 xe (Hiện tại: ${currentVCount} xe).`);
   }
 
-  // 2. Kiểm tra tài xế hiện tại
-  const dRes = await db.query('SELECT COUNT(*) FROM drivers');
-  let currentDCount = parseInt(dRes.rows[0].count, 10);
-  console.log(`Hiện tại có: ${currentDCount} tài xế trong cơ sở dữ liệu.`);
+  // 4. Đồng bộ bảng liên kết vehicle_drivers cho tất cả các xe đã có driver_id
+  await targetPool.query(`
+    INSERT INTO vehicle_drivers (vehicle_id, driver_id, is_primary)
+    SELECT id, driver_id, TRUE
+    FROM vehicles
+    WHERE driver_id IS NOT NULL
+    ON CONFLICT (vehicle_id, driver_id) DO NOTHING
+  `);
 
-  if (currentDCount < 150) {
-    const neededDrivers = 150 - currentDCount;
-    console.log(`Đang bổ sung thêm ${neededDrivers} tài xế để đạt đúng 150 tài xế...`);
+  const finalV = await targetPool.query('SELECT COUNT(*)::int AS count FROM vehicles');
+  const finalD = await targetPool.query('SELECT COUNT(*)::int AS count FROM drivers');
+  const vehiclesCount = parseInt(finalV.rows[0].count, 10);
+  const driversCount = parseInt(finalD.rows[0].count, 10);
 
-    const existingCodes = new Set(
-      (await db.query('SELECT driver_code FROM drivers')).rows.map(r => r.driver_code)
-    );
-
-    let addedDrivers = 0;
-    let drvNumber = 4;
-    while (currentDCount + addedDrivers < 150) {
-      const padNum = String(drvNumber).padStart(3, '0');
-      const driverCode = `DRV-${padNum}`;
-      drvNumber++;
-
-      if (existingCodes.has(driverCode)) continue;
-
-      const firstName = FIRST_NAMES[(drvNumber * 7) % FIRST_NAMES.length];
-      const lastName = LAST_NAMES[(drvNumber * 11) % LAST_NAMES.length];
-      const name = `${firstName} ${lastName}`;
-      const telephone = `+44 7700 900${String(100 + (drvNumber % 900)).padStart(3, '0')}`;
-      const referenceNumber = `TFL-PHD-${40000 + drvNumber}`;
-      const status = (addedDrivers % 12 === 0) ? 'OFF_DUTY' : 'ACTIVE';
-
-      await db.query(
-        `INSERT INTO drivers (driver_code, name, telephone, reference_number, status)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (driver_code) DO NOTHING`,
-        [driverCode, name, telephone, referenceNumber, status]
-      );
-
-      existingCodes.add(driverCode);
-      addedDrivers++;
-    }
-    console.log(`✅ Đã thêm ${addedDrivers} tài xế mới thành công!`);
-  } else {
-    console.log(`✅ Đã đủ 150 tài xế (Hiện tại: ${currentDCount} tài xế).`);
+  if (!silent) {
+    console.log('---------------------------------------------------------');
+    console.log('🎉 KẾT QUẢ CUỐI CÙNG:');
+    console.log(`🚗 Tổng số xe (Vehicles): ${vehiclesCount} / 150`);
+    console.log(`👨‍✈️ Tổng số tài xế (Drivers): ${driversCount} / 150`);
+    console.log('---------------------------------------------------------');
   }
 
-  // 3. Xác thực số lượng cuối cùng
-  const finalV = await db.query('SELECT COUNT(*) FROM vehicles');
-  const finalD = await db.query('SELECT COUNT(*) FROM drivers');
-  console.log('---------------------------------------------------------');
-  console.log(`🎉 KẾT QUẢ CUỐI CÙNG:`);
-  console.log(`🚗 Tổng số xe (Vehicles): ${finalV.rows[0].count} / 150`);
-  console.log(`👨‍✈️ Tổng số tài xế (Drivers): ${finalD.rows[0].count} / 150`);
-  console.log('---------------------------------------------------------');
-
-  process.exit(0);
+  return { vehiclesCount, driversCount, addedVehicles, addedDrivers };
 }
 
-runSeed().catch(err => {
-  console.error('Lỗi khi seed xe và tài xế:', err);
-  process.exit(1);
-});
+module.exports = {
+  ensureDefaultFleet150,
+};
+
+if (require.main === module) {
+  const path = require('path');
+  require('dotenv').config({ path: path.join(__dirname, '../../.env') });
+  const db = require('../config/db');
+
+  (async () => {
+    await db.initConnection();
+    await ensureDefaultFleet150(db, { silent: false });
+    process.exit(0);
+  })().catch(err => {
+    console.error('Lỗi khi seed xe và tài xế:', err);
+    process.exit(1);
+  });
+}
 

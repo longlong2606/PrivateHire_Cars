@@ -60,6 +60,14 @@ const executeSchema = async (targetPool) => {
         AND capacity < 7;
     `);
   } catch (_) {}
+
+  // Automatically ensure default fleet has 150 vehicles and 150 drivers
+  try {
+    const { ensureDefaultFleet150 } = require('../database/seed150');
+    await ensureDefaultFleet150(targetPool, { silent: false });
+  } catch (seedErr) {
+    console.warn('⚠️ [Database] Không thể tự động seed 150 xe & tài xế:', seedErr.message);
+  }
 };
 
 // Khởi tạo kết nối (chống chạy đồng thời gây deadlock)
