@@ -174,7 +174,7 @@ VALUES (
     'staff@privatehirecars.com', 
     'PrivateHire Cars Heathrow Control Centre, London TW6 1AP', 
     '+44 20 7946 0991', 
-    '$2b$10$XltJeJwW/Oz71H7M.m5n5uVKyNFtJ4jwe8usfhKeB7zmhedCWabdS', 
+    '$2b$10$y5GnpZH0Dh7i9620RYMs3eJVp6cJrlBHAvyOl2DOYcboWpQiHFJua', 
     '•••• •••• •••• 4242 (Visa Test Card)', 
     'STAFF', 
     'ACTIVE'
@@ -189,7 +189,7 @@ VALUES (
     'nguyennhanduc20345@gmail.com', 
     'London Control Centre, Admin HQ', 
     '+44 7700 900889', 
-    '$2b$10$XltJeJwW/Oz71H7M.m5n5uVKyNFtJ4jwe8usfhKeB7zmhedCWabdS', 
+    '$2b$10$y5GnpZH0Dh7i9620RYMs3eJVp6cJrlBHAvyOl2DOYcboWpQiHFJua', 
     '•••• •••• •••• 4242 (Visa Test Card)', 
     'ADMIN', 
     'ACTIVE'
