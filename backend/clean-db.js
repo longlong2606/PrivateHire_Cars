@@ -2,7 +2,9 @@
  * SCRUM PROJECT - DATABASE CLEAN SCRIPT
  * Xóa sạch bảng accounts để đăng ký và test lại từ đầu
  */
+const path = require('path');
 require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const { Pool } = require('pg');
 
 async function cleanDatabase() {
@@ -11,7 +13,7 @@ async function cleanDatabase() {
   let targetDesc = '';
 
   if (connectionString) {
-    targetDesc = 'Render Cloud PostgreSQL (DataGrip)';
+    targetDesc = 'Neon Cloud PostgreSQL (DATABASE_URL)';
     pool = new Pool({
       connectionString,
       ssl: { rejectUnauthorized: false },

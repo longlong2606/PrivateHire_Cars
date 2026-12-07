@@ -14,7 +14,7 @@ async function checkDatabase() {
   let targetDesc = '';
 
   if (connectionString) {
-    targetDesc = 'Render Cloud PostgreSQL (Hiển thị trên DataGrip)';
+    targetDesc = 'Neon Cloud PostgreSQL (DATABASE_URL)';
     pool = new Pool({
       connectionString,
       ssl: { rejectUnauthorized: false },
