@@ -181,7 +181,7 @@ VALUES (
 )
 ON CONFLICT (email) DO UPDATE SET role = 'STAFF';
 
--- Seed Admin accounts (ADMIN-002 reserved for system ops)
+-- Seed Admin accounts (ADMIN-002 reserved for system ops, password: 123456)
 INSERT INTO accounts (account_code, name, email, address, telephone, password_hash, mock_card_ref, role, status)
 VALUES (
     'ADMIN-002', 
@@ -189,7 +189,7 @@ VALUES (
     'nguyennhanduc20345@gmail.com', 
     'London Control Centre, Admin HQ', 
     '+44 7700 900889', 
-    '$2b$10$y5GnpZH0Dh7i9620RYMs3eJVp6cJrlBHAvyOl2DOYcboWpQiHFJua', 
+    '$2b$10$BM/xSvG3GEH6ZBO.YkRqW.0A.H2Pt8qenLm6JPy7FU/NJj8QzSVDK', 
     '•••• •••• •••• 4242 (Visa Test Card)', 
     'ADMIN', 
     'ACTIVE'
